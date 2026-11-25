@@ -1,6 +1,7 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
+const { validateMcp } = require('./mcp.cjs')
 
 const GATEWAY = 'https://api.prod.collectiviq.ai/v1'
 const FREE_PROVIDER = 'opencode'
@@ -315,8 +316,19 @@ class Store {
     }
     this.state.activeProjectID = project.id
     project.closed = false
+    project.opened = Date.now()
     if (sources.length) project.importedFrom = [...new Set([...(project.importedFrom || []), ...sources])]
     if (save) await this.save()
+    return project
+  }
+  async selectProject(id) {
+    const project = this.project(id)
+    const available = await fs.stat(project.directory).then(info => info.isDirectory(), () => false)
+    if (!available) throw new Error('This project folder is missing or inaccessible. Reopen its new location with Open project.')
+    project.closed = false
+    project.opened = Date.now()
+    this.state.activeProjectID = project.id
+    await this.save()
     return project
   }
   async importProjects(candidates) {
@@ -361,25 +373,6 @@ class Store {
       updates: { ...this.state.updates, ...(this.runtime.update || {}), currentVersion: this.runtime.version || '' },
     }
   }
-}
-
-function validateMcp(input) {
-  if (!input || !/^[a-zA-Z0-9_-]{1,60}$/.test(input.name)) throw new Error('Use a unique server name with letters, digits, dashes or underscores.')
-  let config
-  if (input.type === 'remote') {
-    let url
-    try { url = new URL(input.url) } catch { throw new Error('Enter a complete HTTPS MCP URL.') }
-    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname))) throw new Error('Use HTTPS for remote MCP servers (HTTP is allowed only on loopback).')
-    if (url.username || url.password) throw new Error('Do not put credentials in the URL. Use OAuth.')
-    config = { type: 'remote', url: url.href }
-  } else if (input.type === 'local') {
-    let command
-    try { command = JSON.parse(input.command) } catch { throw new Error('Command must be a JSON array, such as ["npx", "-y", "your-server"].') }
-    if (!Array.isArray(command) || !command.length || command.some(x => typeof x !== 'string' || !x.length || /[\x00]/.test(x))) throw new Error('Provide an executable and arguments as a JSON array.')
-    config = { type: 'local', command }
-  } else throw new Error('Choose a remote URL or local command.')
-  // New integrations are disabled until the user explicitly connects them.
-  return { name: input.name, config: { ...config, disabled: true } }
 }
 
 function memoryPrompt(project, text) {

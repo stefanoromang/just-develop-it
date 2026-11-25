@@ -3,19 +3,22 @@ import {
   ArrowDown, ArrowRight, ArrowUp, ArrowClockwise, ArrowSquareOut, Archive, Brain, CaretDown, CaretRight,
   ChatCircle, Check, CheckCircle, Circle, Code, Command, Cube, DownloadSimple, Folder, FolderOpen, FolderPlus,
   GearSix, GitBranch, Key, Lightning, MagnifyingGlass, PencilSimple, PlugsConnected, Plus, ShieldCheck,
-  SidebarSimple, Sparkle, Square, TerminalWindow, Trash, WarningCircle, X,
+  SidebarSimple, Sparkle, Square, TerminalWindow, Trash, WarningCircle, X, PushPin,
 } from '@phosphor-icons/react'
 import { bridge, isDesktop } from './bridge'
 import { AgentQuestion, Mark, MessageView, Modal } from './components'
 import { ImportDialog } from './ImportDialog'
 import { coalescedRefresh } from './refresh'
 import { Diagnostics } from './Diagnostics'
+import { McpDialog } from './McpDialog'
+import { WorkspaceSwitcher } from './WorkspaceSwitcher'
+import { draftKey, sortedProjects } from './workspace'
 import { errorMessage } from './errors'
-import type { AgentForm, McpStatus, Message, Model, Permission, ProviderOption, Workspace } from './types'
+import type { AgentForm, Mcp, McpStatus, Message, Model, Permission, ProviderOption, Workspace } from './types'
 
 type Page = 'chat' | 'connections' | 'memory' | 'models' | 'settings'
 const emptyUpdate = {
-  currentVersion: '0.3.2', lastCheck: 0, intervalDays: 3.5, skippedVersion: '', autoDownload: true,
+  currentVersion: '0.4.0', lastCheck: 0, intervalDays: 3.5, skippedVersion: '', autoDownload: true,
   downloading: false, progress: 0, ready: false, installing: false, error: '', downloaded: null, latest: null,
 }
 const empty: Workspace = {
@@ -50,19 +53,23 @@ export default function App() {
   const [page, setPage] = useState<Page>('chat')
   const [onboarding, setOnboarding] = useState(false)
   const [mcpModal, setMcpModal] = useState(false)
+  const [editingMcp, setEditingMcp] = useState<Mcp | undefined>()
+  const [projectsOnly, setProjectsOnly] = useState(false)
   const [searchModal, setSearchModal] = useState(false)
   const [rename, setRename] = useState(false)
   const [renameTitle, setRenameTitle] = useState('')
   const [sidebar, setSidebar] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [pending, setPending] = useState(false)
+  const [pendingCount, setPendingCount] = useState(0)
+  const pending = pendingCount > 0
   const [messages, setMessages] = useState<Message[]>([])
   const [olderCursor, setOlderCursor] = useState<string | null>(null)
   const [permissions, setPermissions] = useState<Permission[]>([])
   const [forms, setForms] = useState<AgentForm[]>([])
   const [busy, setBusy] = useState<Record<string, boolean>>({})
-  const [prompt, setPrompt] = useState('')
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const sending = useRef(false)
   const [agent, setAgent] = useState<'build' | 'plan'>('build')
   const [modelSearch, setModelSearch] = useState('')
   const [memory, setMemory] = useState('')
@@ -71,13 +78,13 @@ export default function App() {
   const [terminal, setTerminal] = useState(false)
   const [terminalCommand, setTerminalCommand] = useState('')
   const [terminalOutput, setTerminalOutput] = useState('')
-  const [terminalRun, setTerminalRun] = useState<{ id: string; projectID: string } | null>(null)
+  const [terminalRun, setTerminalRun] = useState<{ id: string; projectID: string; projectName: string } | null>(null)
   const [oauth, setOauth] = useState<{ integrationID: string; attemptID: string; url: string; instructions: string; mode: string; paste?: boolean; projectID: string } | null>(null)
   const [oauthCode, setOauthCode] = useState('')
   const [providerModal, setProviderModal] = useState(false)
   const [importModal, setImportModal] = useState(false)
   const [freeOnly, setFreeOnly] = useState(false)
-  const [search, setSearch] = useState('')
+  const [projectFilter, setProjectFilter] = useState('')
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
@@ -86,6 +93,11 @@ export default function App() {
   stateRef.current = state
   const project = state.projects.find(p => p.id === state.activeProjectID && !p.closed)
   const session = project?.sessions.find(s => s.id === project.activeSessionID && !s.archived)
+  const composerKey = draftKey(project?.id, session?.id)
+  const prompt = drafts[composerKey] || ''
+  const setPrompt = (value: string) => setDrafts(previous => ({ ...previous, [composerKey]: value }))
+  const projects = sortedProjects(state.projects).filter(item => `${item.name} ${item.directory}`.toLowerCase().includes(projectFilter.toLowerCase()))
+  const modifier = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
   const activeRef = useRef({ projectID: project?.id, sessionID: session?.id })
   activeRef.current = { projectID: project?.id, sessionID: session?.id }
   const currentModel = session?.model || state.selectedModel
@@ -94,12 +106,19 @@ export default function App() {
   const freeCount = state.models.filter(m => m.free).length
   const visibleModels = state.models.filter(m => (!freeOnly || m.free) && `${m.id} ${m.name} ${m.provider} ${m.providerID}`.toLowerCase().includes(modelSearch.toLowerCase()))
   const isBusy = Boolean(session && busy[session.id])
+  const hasDrafts = Object.values(drafts).some(value => value.trim())
+  useEffect(() => {
+    if (!hasDrafts && !terminalRun && !Object.values(busy).some(Boolean)) return
+    const confirmClose = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
+    window.addEventListener('beforeunload', confirmClose)
+    return () => window.removeEventListener('beforeunload', confirmClose)
+  }, [hasDrafts, terminalRun, busy])
 
   const run = useCallback(async (task: () => Promise<any>) => {
-    setError(''); setPending(true)
+    setError(''); setPendingCount(value => value + 1)
     try { return await task() }
     catch (e) { setError(niceError(e)); return undefined }
-    finally { setPending(false) }
+    finally { setPendingCount(value => value - 1) }
   }, [])
   const callState = useCallback(async (command: string, payload: Record<string, unknown> = {}) => {
     const next = await bridge.invoke(command, payload)
@@ -139,6 +158,7 @@ export default function App() {
       if (event.type === 'ciq.state') { setState(event.data as Workspace); return }
       if (event.type === 'ciq.update') { setState(value => ({ ...value, updates: event.data as Workspace['updates'] })); return }
       if (event.type === 'ciq.update.progress') { setState(value => ({ ...value, updates: { ...value.updates, downloading: true, progress: event.data.progress as number } })); return }
+      if (event.type === 'ciq.engine.restarted') { setBusy({}); setTerminalRun(null); void refreshConversation().catch(e => setError(niceError(e))); return }
       if (['ciq.engine.error', 'ciq.refresh.error'].includes(event.type)) { setError(niceError(event.data.message)); if (event.type === 'ciq.engine.error') setBusy({}); return }
       if (event.type === 'session.execution.started') setBusy(b => ({ ...b, [event.data.sessionID]: true }))
       if (['session.execution.succeeded', 'session.execution.failed', 'session.execution.interrupted', 'session.idle'].includes(event.type)) setBusy(b => ({ ...b, [event.data.sessionID]: false }))
@@ -157,12 +177,19 @@ export default function App() {
     void refreshConversation().catch(e => setError(niceError(e)))
   }, [session?.id, refreshConversation])
   useEffect(() => {
+    if (!session || !isBusy) return
+    // Recover missed stream notifications without polling idle conversations.
+    const timer = setInterval(() => { void refreshConversation().catch(e => setError(niceError(e))) }, 4000)
+    return () => clearInterval(timer)
+  }, [session?.id, isBusy, refreshConversation])
+  useEffect(() => {
     setMemory(project?.memory || ''); setMemoryEnabled(project?.memoryEnabled ?? true)
   }, [project?.id, project?.memory, project?.memoryEnabled])
   useEffect(() => {
     if (pinned.current) scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'instant' })
   }, [messages, permissions, forms])
   useEffect(() => {
+    setMcpStatuses([])
     if (page !== 'connections' || !project || !isDesktop) return
     let disposed = false, loading = false
     const load = async () => {
@@ -178,7 +205,9 @@ export default function App() {
   }, [page, project?.id, state.mcps])
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === 'k') { event.preventDefault(); setSearchModal(value => !value) }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setProjectsOnly(false); setSearchModal(value => !value) }
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'p') { event.preventDefault(); setProjectsOnly(true); setSearchModal(value => !value) }
+      if ((event.metaKey || event.ctrlKey) && event.key === '`') { event.preventDefault(); setTerminal(value => !value) }
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'o') { event.preventDefault(); void run(() => callState('project.open')) }
       if ((event.metaKey || event.ctrlKey) && event.key === ',') { event.preventDefault(); setPage('settings') }
       if ((event.metaKey || event.ctrlKey) && event.key === '\\') { event.preventDefault(); setSidebar(value => !value) }
@@ -205,7 +234,10 @@ export default function App() {
         const result = await bridge.invoke('shell.output', { projectID: terminalRun.projectID, shellID: terminalRun.id, cursor })
         cursor = result.data.cursor
         if (!disposed && result.data.output) setTerminalOutput(value => (value + result.data.output).slice(-200_000))
-        if (!disposed && result.status && result.status !== 'running') setTerminalRun(null)
+        if (!disposed && result.status && result.status !== 'running' && !result.data.output) {
+          setTerminalOutput(value => `${value}\n[${terminalRun.projectName} · ${result.status}${typeof result.exit === 'number' ? ` · exit ${result.exit}` : ''}]\n`.slice(-200_000))
+          setTerminalRun(null)
+        }
       } catch (e) { if (!disposed) { setError(niceError(e)); setTerminalRun(null) } }
       finally { loading = false }
     }
@@ -218,28 +250,34 @@ export default function App() {
   const createSession = async () => {
     if (!canChat) { setOnboarding(true); return }
     if (!project) { openProject(); return }
-    await run(async () => { await callState('session.create', { projectID: project.id }); setPage('chat'); setPrompt(''); promptRef.current?.focus() })
+    await run(async () => { await callState('session.create', { projectID: project.id }); setPage('chat'); promptRef.current?.focus() })
   }
   const send = async (event?: FormEvent) => {
     event?.preventDefault()
-    if (!prompt.trim() || pending || isBusy) return
+    if (!prompt.trim() || pending || isBusy || sending.current) return
     if (!canChat) { setOnboarding(true); return }
     if (!project) { openProject(); return }
     const message = prompt
+    let sentKey = composerKey
+    sending.current = true
     await run(async () => {
       let id = session?.id
       if (!id) {
         const next = await callState('session.create', { projectID: project.id })
         id = next.projects.find((p: { id: string }) => p.id === project.id).activeSessionID
-        activeRef.current = { projectID: project.id, sessionID: id }
+        sentKey = draftKey(project.id, id)
+        setDrafts(previous => { const next = { ...previous }; delete next[composerKey]; next[sentKey] = message; return next })
+        if (activeRef.current.projectID === project.id) activeRef.current = { projectID: project.id, sessionID: id }
       }
       await bridge.invoke('session.agent', { projectID: project.id, sessionID: id, agent })
       setBusy(value => ({ ...value, [id!]: true }))
       try { await bridge.invoke('session.prompt', { projectID: project.id, sessionID: id, text: message }) }
       catch (error) { setBusy(value => ({ ...value, [id!]: false })); throw error }
-      setPrompt(''); pinned.current = true
+      setDrafts(previous => { if (previous[sentKey] !== message) return previous; const next = { ...previous }; delete next[sentKey]; return next })
+      pinned.current = true
       await refreshConversation()
     })
+    sending.current = false
   }
   const selectModel = async (id: string) => {
     await run(() => session ? callState('session.model', { projectID: project?.id, sessionID: session.id, model: id }) : callState('settings.save', { selectedModel: id }))
@@ -261,13 +299,23 @@ export default function App() {
   const installUpdate = () => void run(() => bridge.invoke('updates.install'))
   const choosePage = (next: Page) => { setPage(next); setError(''); if (window.innerWidth < 900) setSidebar(false) }
   const promptStarter = (text: string) => { setPrompt(text); setPage('chat'); promptRef.current?.focus() }
+  const switchProject = async (projectID: string, sessionID?: string) => {
+    await run(async () => {
+      await callState('project.select', { projectID })
+      if (sessionID) await callState('session.select', { projectID, sessionID })
+      setPage('chat'); setSearchModal(false)
+      if (window.innerWidth < 900) setSidebar(false)
+    })
+  }
+  const openSwitcher = (onlyProjects = false) => { setProjectsOnly(onlyProjects); setSearchModal(true) }
+  const addMcp = () => { setEditingMcp(undefined); setMcpModal(true) }
 
   return <div className={`app ${!sidebar ? 'sidebar-hidden' : ''}`}>
     <aside className="sidebar" aria-label="Workspace navigation">
       <div className="window-drag"><span className="app-channel">DEVELOPER TERMINAL</span></div>
       <div className="brand-row"><Mark /><div><strong>CollectivIQ</strong><span>Developer Terminal <i>PREVIEW</i></span></div><button className="icon-button" aria-label="Collapse sidebar" onClick={() => setSidebar(false)}><SidebarSimple size={19} /></button></div>
       <div className="sidebar-actions"><button className="new-conversation" onClick={() => void createSession()} disabled={pending}><Plus size={18} /><span>New conversation</span><span className="shortcut">+</span></button>
-        <button className="search-button" onClick={() => setSearchModal(true)}><MagnifyingGlass size={17} /><span>Search workspace</span><kbd>⌘ K</kbd></button></div>
+        <button className="search-button" onClick={() => openSwitcher()}><MagnifyingGlass size={17} /><span>Search workspace</span><kbd>{modifier} K</kbd></button></div>
       <nav className="main-nav">
         <button className={page === 'chat' ? 'active' : ''} onClick={() => choosePage('chat')}><ChatCircle size={19} />Workspace</button>
         <button className={page === 'connections' ? 'active' : ''} onClick={() => choosePage('connections')}><PlugsConnected size={19} />MCP connections<span className="nav-count">{state.mcps.length}</span></button>
@@ -275,16 +323,18 @@ export default function App() {
         <button className={page === 'models' ? 'active' : ''} onClick={() => choosePage('models')}><Cube size={19} />Model library{Boolean(state.newModels?.length) && <span className="new-dot" />}</button>
       </nav>
       <div className="sidebar-projects"><div className="section-label"><span>PROJECTS</span><button className="icon-button" aria-label="Open project folder" onClick={openProject}><Plus size={15} /></button></div>
+        <label className="project-filter"><MagnifyingGlass size={14} /><input aria-label="Filter projects" placeholder="Filter projects…" value={projectFilter} onChange={event => setProjectFilter(event.target.value)} /></label>
         <button className="import-projects-button" onClick={() => setImportModal(true)}><FolderPlus size={17} />Import projects</button>
         {state.projects.filter(p => !p.closed).length === 0 ? <button className="open-project-blank" onClick={openProject}><FolderPlus size={21} /><span>Open your first project<small>A folder. A fresh workspace.</small></span><Plus size={15} /></button>
-        : state.projects.filter(p => !p.closed).map(p => <div className={`project-tree ${project?.id === p.id ? 'selected' : ''}`} key={p.id}>
-          <div className="project-row"><button className="project-select" title={p.directory} onClick={() => void run(async () => { await callState('project.select', { projectID: p.id }); setPage('chat') })}>{project?.id === p.id ? <CaretDown size={13} /> : <CaretRight size={13} />}<Folder size={17} /><span>{p.name}</span></button><button className="icon-button project-close" aria-label={`Close ${p.name}`} onClick={() => void run(() => callState('project.close', { projectID: p.id }))}><X size={13} /></button></div>
+        : projects.map(p => <div className={`project-tree ${project?.id === p.id ? 'selected' : ''}`} key={p.id}>
+          <div className="project-row"><button className="project-select" title={p.directory} aria-current={project?.id === p.id ? 'true' : undefined} onClick={() => void switchProject(p.id)}>{project?.id === p.id ? <CaretDown size={13} /> : <CaretRight size={13} />}<Folder size={17} /><span>{p.name}</span></button><button className={`icon-button project-pin ${p.pinned ? 'pinned' : ''}`} aria-label={`${p.pinned ? 'Unpin' : 'Pin'} ${p.name}`} aria-pressed={Boolean(p.pinned)} onClick={() => void run(() => callState('project.pin', { projectID: p.id, pinned: !p.pinned }))}><PushPin size={13} weight={p.pinned ? 'fill' : 'regular'} /></button><button className="icon-button project-close" aria-label={`Close ${p.name}`} onClick={() => void run(() => callState('project.close', { projectID: p.id }))}><X size={13} /></button></div>
           {project?.id === p.id && <div className="session-tree">{p.sessions.filter(s => !s.archived).map(s => <button className={session?.id === s.id ? 'active' : ''} key={s.id} onClick={() => void run(async () => { await callState('session.select', { projectID: p.id, sessionID: s.id }); setPage('chat') })}><span className={`session-dot ${busy[s.id] ? 'good' : ''}`} /><span>{s.title}</span></button>)}<button className="tree-new" onClick={() => void createSession()}><Plus size={13} />New conversation</button></div>}
         </div>)}
+        {projectFilter && !projects.length && <p className="project-no-match">No matching projects.</p>}
       </div>
       <div className="sidebar-bottom">
         <div className={`gateway-card ${state.connected ? 'connected' : state.freeEnabled ? 'free' : ''}`}><div className="gateway-card-top"><span className={`status-dot ${canChat ? 'good' : ''}`} /><span>{state.connected ? 'CollectivIQ Gateway' : state.freeEnabled ? 'Free models' : 'No provider'}</span>{state.connected ? <ShieldCheck size={15} /> : <Sparkle size={15} />}</div><p>{state.connected ? `${state.models.length} models · ${state.credentialStatus === 'saved' ? 'key saved securely' : 'session-only key'}` : state.freeEnabled ? `${freeCount} free models · no key needed` : 'Connect a provider to start.'}</p><button onClick={() => state.connected ? choosePage('models') : setOnboarding(true)}>{state.connected ? 'Manage models' : state.freeEnabled ? 'Connect CollectivIQ key' : 'Connect a provider'}<ArrowRight size={15} /></button></div>
-        <button className={`settings-link ${page === 'settings' ? 'active' : ''}`} onClick={() => choosePage('settings')}><GearSix size={19} /><span>Settings</span><kbd>⌘ ,</kbd></button>
+        <button className={`settings-link ${page === 'settings' ? 'active' : ''}`} onClick={() => choosePage('settings')}><GearSix size={19} /><span>Settings</span><kbd>{modifier} ,</kbd></button>
         <div className="sidebar-signoff"><Mark /><span>BY STEFANO ROMAN GUNNESS</span><span>{state.updates.currentVersion}</span></div>
       </div>
     </aside>
@@ -295,6 +345,7 @@ export default function App() {
       {state.credentialError && <div className="alert error" role="status"><span>{state.credentialError} Free models remain available.</span><button className="text-button" onClick={() => setOnboarding(true)}>Reconnect key</button></div>}
       {notice && <div className="alert notice" role="status"><CheckCircle size={18} /><span>{notice}</span><button className="icon-button" aria-label="Dismiss notification" onClick={() => setNotice('')}><X size={16} /></button></div>}
       {state.updates?.latest && state.updates.latest.version !== state.updates.skippedVersion && !state.updates.installing && <div className="update-banner" role="status"><DownloadSimple size={19} /><div><strong>CIQ {state.updates.latest.version} is available</strong><span>{state.updates.ready ? 'Downloaded and checksum-verified. Restart to finish.' : state.updates.downloading ? `Downloading update… ${Math.round(state.updates.progress * 100)}%` : 'A newer version is ready to download.'}</span></div>{state.updates.ready ? <Button primary onClick={installUpdate}>Restart &amp; install</Button> : state.updates.downloading ? <span className="update-progress">{Math.round(state.updates.progress * 100)}%</span> : <Button onClick={downloadUpdate}>Download update</Button>}<button className="text-button" onClick={() => void run(() => bridge.invoke('updates.skip', { version: state.updates.latest!.version }))}>Skip</button><button className="icon-button" aria-label="Open release notes" onClick={() => void bridge.invoke('external.open', { url: state.updates.latest!.page || 'https://github.com/stefanoromang/ciq-developer-terminal/releases' })}><ArrowSquareOut size={15} /></button></div>}
+      <div className="workspace-context"><button className="project-switch" aria-label="Switch project" title={`${modifier} P · switch project`} onClick={() => openSwitcher(true)}><FolderOpen size={17} /><span>{project?.name || 'Select a project'}</span><CaretDown size={13} /><kbd>{modifier} P</kbd></button>{project && <><code title={project.directory}>{project.directory}</code><button className="icon-button" aria-label="Show project in file manager" onClick={() => void run(() => bridge.invoke('project.reveal', { projectID: project.id }))}><ArrowSquareOut size={16} /></button></>}<span className="workspace-privacy"><ShieldCheck size={13} />User-level workspace</span></div>
       {!ready ? <div className="loading-state"><Mark /><p>Opening your workspace…</p></div> : page === 'chat' ? <>
         <div className="conversation-scroll" ref={scrollRef} onScroll={() => { const element = scrollRef.current; if (element) pinned.current = element.scrollHeight - element.scrollTop - element.clientHeight < 120 }}>
           {!messages.length ? <div className="welcome"><div className="welcome-eyebrow"><span className="tiny-line" />YOUR NEXT IDEA STARTS HERE</div><div className="welcome-logo"><Mark /><span className="welcome-terminal"><Code size={24} /></span></div>
@@ -311,12 +362,12 @@ export default function App() {
         </div>
         <div className="composer-area"><form className="composer" onSubmit={send}><textarea ref={promptRef} aria-label="Message CIQ" placeholder={project ? `What would you like to build in ${project.name}?` : 'Ask, build, or explore something…'} value={prompt} rows={2} onChange={event => setPrompt(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void send() } }} /><div className="composer-toolbar"><div className="composer-options"><label className="mode-select"><Code size={16} /><select aria-label="Agent mode" value={agent} disabled={isBusy || pending} onChange={event => setAgent(event.target.value as 'plan' | 'build')}><option value="build">Build</option><option value="plan">Plan</option></select></label><span className="toolbar-divider" /><button type="button" className="model-button" onClick={() => choosePage('models')}><span className="model-symbol"><Sparkle size={14} /></span><span>{model?.name || (currentModel ? currentModel : 'Choose a model')}</span><CaretDown size={12} /></button></div><div className="composer-send"><span className="enter-hint">↵ to send</span>{isBusy ? <button type="button" className="send-button stop" aria-label="Stop generation" onClick={() => void run(() => bridge.invoke('session.interrupt', { projectID: project?.id, sessionID: session?.id }))}><Square size={16} weight="fill" /></button> : <button className="send-button" type="submit" aria-label="Send message" disabled={!prompt.trim() || pending}><ArrowUp size={21} weight="bold" /></button>}</div></div></form><div className="composer-footnote"><span><ShieldCheck size={12} />{project?.memoryEnabled && project.memory ? 'Project notes included' : 'Tools ask for your permission'}</span><span>Shift + Enter for a new line</span></div></div>
       </> : <div className="page-scroll"><div className="settings-page"><div className="page-heading"><div className="eyebrow">YOUR WORKSPACE, YOUR WAY</div><h1>{titles[page]}</h1><p>{page === 'connections' ? 'Give your AI the right tools. Keep every connection in sight.' : page === 'memory' ? 'Less repeating yourself. More picking up where you left off.' : page === 'models' ? 'Free OpenCode models, plus every provider you connect. No provider juggling.' : 'A few thoughtful defaults. Nothing between you and your work.'}</p></div>
-        {page === 'connections' && <><div className="section-toolbar"><span>{state.mcps.length} configured server{state.mcps.length === 1 ? '' : 's'}</span><Button primary onClick={() => setMcpModal(true)}><Plus size={16} />Add MCP server</Button></div><div className="info-strip"><ShieldCheck size={18} /><span>New servers start disconnected. Connecting a local server runs its command on your computer. Review it first.</span></div>
-          {!state.mcps.length ? <div className="empty-panel"><PlugsConnected size={42} weight="light" /><h2>A connection makes it possible.</h2><p>Add an MCP server to bring documentation, files, and services into your workflow.</p><Button onClick={() => setMcpModal(true)}><Plus size={16} />Add your first server</Button></div> : <div className="list-panel">{state.mcps.map(mcp => {
+        {page === 'connections' && <><div className="section-toolbar"><span>{state.mcps.length} configured server{state.mcps.length === 1 ? '' : 's'}</span><Button primary onClick={addMcp}><Plus size={16} />Add MCP server</Button></div><div className="info-strip"><ShieldCheck size={18} /><span>New servers start disconnected. Paste JSON from Claude, Cursor or OpenCode, or add a URL or command. Review before connecting.</span></div>
+          {!state.mcps.length ? <div className="empty-panel"><PlugsConnected size={42} weight="light" /><h2>A connection makes it possible.</h2><p>Add an MCP server to bring documentation, files, and services into your workflow.</p><Button onClick={addMcp}><Plus size={16} />Add your first server</Button></div> : <div className="list-panel">{state.mcps.map(mcp => {
             const status = mcpStatuses.find(s => s.name === mcp.name)
             const label = !project ? 'Open a project to check status' : status?.status.status || (mcp.config.disabled ? 'disconnected' : 'checking')
-            return <div className="connection-row" key={mcp.name}><div className="connection-icon"><PlugsConnected size={23} /></div><div className="connection-info"><strong>{mcp.name}</strong><code>{mcp.config.url || mcp.config.command?.join(' ')}</code><span className="connection-status"><span className={`status-dot ${label === 'connected' ? 'good' : ''}`} />{label.replaceAll('_', ' ')}{status?.status.error && ` · ${status.status.error}`}</span></div><div className="connection-actions">{label === 'needs_auth' && status?.integrationID && <Button disabled={pending} onClick={() => void run(async () => { const result = await bridge.invoke('mcp.auth', { projectID: project?.id, integrationID: status.integrationID }); setOauth({ ...result.data, integrationID: status.integrationID!, projectID: project!.id }) })}><Key size={14} />Sign in</Button>}<Button disabled={!project || pending} onClick={() => void run(() => callState('mcp.toggle', { projectID: project?.id, name: mcp.name, enabled: mcp.config.disabled !== false }))}>{mcp.config.disabled !== false ? 'Connect' : 'Disconnect'}</Button><button className="icon-button" aria-label={`Remove ${mcp.name}`} disabled={pending} onClick={() => void run(() => callState('mcp.remove', { name: mcp.name }))}><Trash size={17} /></button></div></div>
-          })}</div>}<div className="quiet-note"><PlugsConnected size={16} />Remote servers use OAuth when available. No secrets in project files.<button onClick={() => void bridge.invoke('external.open', { url: 'https://modelcontextprotocol.io/introduction' })}>About MCP<ArrowSquareOut size={13} /></button></div></>}
+            return <div className="connection-row" key={mcp.name}><div className="connection-icon"><PlugsConnected size={23} /></div><div className="connection-info"><strong>{mcp.name}<span className="tag">{mcp.config.type.toUpperCase()}</span></strong><code>{mcp.config.url || mcp.config.command?.join(' ')}</code><span className="connection-status"><span className={`status-dot ${label === 'connected' ? 'good' : ''}`} />{label.replaceAll('_', ' ')}{status?.status.error && ` · ${status.status.error}`}</span></div><div className="connection-actions">{label === 'needs_auth' && status?.integrationID && <Button disabled={pending} onClick={() => void run(async () => { const result = await bridge.invoke('mcp.auth', { projectID: project?.id, integrationID: status.integrationID }); setOauth({ ...result.data, integrationID: status.integrationID!, projectID: project!.id }) })}><Key size={14} />Sign in</Button>}<Button disabled={!project || pending} onClick={() => void run(() => callState('mcp.toggle', { projectID: project?.id, name: mcp.name, enabled: mcp.config.disabled !== false }))}>{mcp.config.disabled !== false ? 'Connect' : 'Disconnect'}</Button><button className="icon-button" aria-label={`Edit ${mcp.name}`} disabled={pending} onClick={() => { setEditingMcp(mcp); setMcpModal(true) }}><PencilSimple size={17} /></button><button className="icon-button" aria-label={`Remove ${mcp.name}`} disabled={pending} onClick={() => { if (window.confirm(`Remove ${mcp.name}? This disconnects it. Its server files are not deleted.`)) void run(() => callState('mcp.remove', { name: mcp.name })) }}><Trash size={17} /></button></div></div>
+          })}</div>}<div className="quiet-note"><PlugsConnected size={16} />OAuth when available; environment-backed headers otherwise. No literal secrets in saved MCP fields.<button onClick={() => void bridge.invoke('external.open', { url: 'https://modelcontextprotocol.io/introduction' })}>About MCP<ArrowSquareOut size={13} /></button></div></>}
         {page === 'memory' && (!project ? <div className="empty-panel"><Brain size={44} weight="light" /><h2>Every project gets its own context.</h2><p>Open a project to save decisions, coding conventions, and useful notes.</p><Button primary onClick={openProject}><FolderOpen size={17} />Open a project</Button></div> : <><div className="memory-project"><div className="connection-icon"><Folder size={23} /></div><div><strong>{project.name}</strong><code>{project.directory}</code></div><label className="toggle-label"><input type="checkbox" checked={memoryEnabled} onChange={event => setMemoryEnabled(event.target.checked)} /><span>Include in prompts</span></label></div><label className="field memory-field"><span>Project notes</span><textarea value={memory} maxLength={16_000} onChange={event => setMemory(event.target.value)} placeholder={'What should CIQ remember about this project?\n\nArchitecture decisions, preferred tools, coding conventions, or the next thing to work on.'} /><small>{memory.length.toLocaleString()} / 16,000 characters · Saved locally, separate from your repository</small></label><div className="button-row"><Button primary disabled={pending} onClick={() => void run(async () => { await callState('memory.save', { projectID: project.id, memory, enabled: memoryEnabled }); setNotice('Project notes saved.') })}><Check size={16} />Save project notes</Button></div><div className="info-strip"><Brain size={19} /><span>These are explicit notes you control—not hidden automatic memory. When enabled, they are sent to your selected model with each new prompt for this project. Conversation history is stored by the local engine.</span></div></>)}
         {page === 'models' && <><div className="model-summary"><div><span className={`status-dot ${canChat ? 'good' : ''}`} /><strong>{state.connected ? 'CollectivIQ + free models' : 'Free & connected models'}</strong><span className="tag">{state.models.length} MODELS</span></div><Button disabled={pending || (!state.connected && !state.freeEnabled && !state.providers.length)} onClick={() => void run(async () => { await callState('models.refresh'); setNotice('Model catalog refreshed. Existing conversations keep their selected model.') })}><ArrowClockwise size={16} />Refresh models</Button></div>
           <div className="provider-cards"><div className={`provider-card ${state.freeEnabled ? 'active' : ''}`}><div className="provider-card-head"><Sparkle size={20} /><div><strong>OpenCode Zen</strong><span>Free coding models · no API key</span></div><span className="tag free">FREE</span></div><p>Every free coding model currently advertised by OpenCode. Refresh to discover additions; availability and quotas are controlled by OpenCode.</p>{state.freeEnabled ? <span className="provider-status"><CheckCircle size={15} weight="fill" />Enabled</span> : <Button onClick={enableFree}>Enable free models</Button>}</div>
@@ -337,14 +388,14 @@ export default function App() {
           <section className="settings-section"><h2>Keyboard shortcuts</h2><div className="settings-card keyboard-list"><div><span>Search projects and conversations</span><kbd>⌘ / Ctrl K</kbd></div><div><span>Open project folder</span><kbd>⌘ / Ctrl Shift O</kbd></div><div><span>Toggle sidebar</span><kbd>⌘ / Ctrl \</kbd></div><div><span>Open settings</span><kbd>⌘ / Ctrl ,</kbd></div><div><span>Send prompt</span><kbd>Enter</kbd></div></div></section><div className="about-ciq"><Mark /><div><strong>CIQ Developer Terminal <span className="tag">{state.updates.currentVersion} PREVIEW</span></strong><p className="creator-credit">Created by Stefano Roman Gunness.</p><p>An independently designed CIQ interface, powered by the MIT-licensed OpenCode engine. Free models come from OpenCode; CollectivIQ and other providers are optional. Not an official OpenCode or CollectivIQ distribution.</p><div className="attribution-links"><button onClick={() => void bridge.invoke('external.open', { url: 'https://github.com/stefanoromang/ciq-developer-terminal' })}>Project source<ArrowSquareOut size={12} /></button><button onClick={() => void bridge.invoke('external.open', { url: 'https://github.com/anomalyco/opencode' })}>Read the original OpenCode source<ArrowSquareOut size={12} /></button><button onClick={() => void bridge.invoke('external.open', { url: 'https://opencode.ai/v2/docs/' })}>OpenCode documentation<ArrowSquareOut size={12} /></button></div></div></div></>}
           {page === 'settings' && <Diagnostics />}
       </div></div>}
-      {terminal && <section className="terminal-panel" aria-label="Command terminal"><div className="terminal-heading"><span><TerminalWindow size={15} />COMMAND TERMINAL<span className="terminal-directory">{project?.name || 'No project'}</span></span><div>{terminalRun && <button className="icon-button" aria-label="Stop command" onClick={() => void run(async () => { await bridge.invoke('shell.stop', { projectID: terminalRun.projectID, shellID: terminalRun.id }); setTerminalRun(null) })}><Square size={13} /></button>}<button className="icon-button" aria-label="Clear terminal output" onClick={() => setTerminalOutput('')}><Trash size={14} /></button><button className="icon-button" aria-label="Close terminal" onClick={() => setTerminal(false)}><X size={15} /></button></div></div><pre className="terminal-output">{terminalOutput || 'Commands you run here execute locally in the selected project. Interactive programs are not supported in this preview.'}</pre><form onSubmit={event => { event.preventDefault(); if (!project || terminalRun) return; void run(async () => { setTerminalOutput(value => value + `\n❯ ${terminalCommand}\n`); const result = await bridge.invoke('shell.run', { projectID: project.id, command: terminalCommand }); setTerminalRun({ id: result.data.id, projectID: project.id }); setTerminalCommand('') }) }}><span>❯</span><input aria-label="Local shell command" placeholder={project ? 'Enter a command and press Return to run…' : 'Open a project to run commands'} disabled={!project || Boolean(terminalRun)} value={terminalCommand} onChange={event => setTerminalCommand(event.target.value)} /><button aria-label="Run shell command" disabled={!project || !terminalCommand.trim() || Boolean(terminalRun)}><ArrowRight size={16} /></button></form></section>}
+      {terminal && <section className="terminal-panel" aria-label="Command terminal"><div className="terminal-heading"><span><TerminalWindow size={15} />COMMAND TERMINAL<span className="terminal-directory">{terminalRun ? `${terminalRun.projectName} · running` : project?.name || 'No project'}</span></span><div>{terminalRun && <button className="icon-button" aria-label="Stop command" onClick={() => void run(async () => { await bridge.invoke('shell.stop', { projectID: terminalRun.projectID, shellID: terminalRun.id }) })}><Square size={13} /></button>}<button className="icon-button" aria-label="Clear terminal output" onClick={() => setTerminalOutput('')}><Trash size={14} /></button><button className="icon-button" aria-label="Close terminal" onClick={() => setTerminal(false)}><X size={15} /></button></div></div><pre className="terminal-output">{terminalOutput || 'Commands run locally in the selected project, with your user permissions. This is an output panel, not an interactive PTY. Commands time out after two minutes.'}</pre><form onSubmit={event => { event.preventDefault(); if (!project || terminalRun || pending || !terminalCommand.trim()) return; void run(async () => { setTerminalOutput(value => (value + `\n[${project.name}] ❯ ${terminalCommand}\n`).slice(-200_000)); const result = await bridge.invoke('shell.run', { projectID: project.id, command: terminalCommand }); setTerminalRun({ id: result.data.id, projectID: project.id, projectName: project.name }); setTerminalCommand('') }) }}><span>❯</span><input aria-label="Local shell command" placeholder={project ? 'Enter a command and press Return to run…' : 'Open a project to run commands'} disabled={!project || Boolean(terminalRun) || pending} value={terminalCommand} onChange={event => setTerminalCommand(event.target.value)} /><button aria-label="Run shell command" disabled={!project || !terminalCommand.trim() || Boolean(terminalRun) || pending}><ArrowRight size={16} /></button></form></section>}
       <footer className="statusbar"><span><span className={`status-dot ${canChat ? 'good' : ''}`} />{canChat ? (state.connected ? 'CollectivIQ connected' : `${freeCount} free models · ${state.models.length} total`) : 'Choose a model provider to get started'}</span><div>{project && <span><Folder size={12} />{project.name}</span>}<span><ShieldCheck size={12} />Local workspace</span><span className="status-ciq">CIQ</span></div></footer>
     </main>
     {onboarding && <KeyOnboarding state={state} close={() => setOnboarding(false)} enableFree={loadFree} connect={async payload => { await callState('key.connect', payload); setOnboarding(false); setNotice('Gateway connected. Your available models are ready.'); setPage('models') }} />}
     {providerModal && <ProviderDialog secureStorage={state.secureStorage} close={() => setProviderModal(false)} connect={connectProvider} />}
     {importModal && <ImportDialog close={() => setImportModal(false)} update={setState} />}
-    {mcpModal && <McpDialog close={() => setMcpModal(false)} save={async payload => { await callState('mcp.add', payload); setMcpModal(false); setNotice('MCP server saved. Review it, then connect when ready.') }} />}
-    {searchModal && <Modal title="Find your next conversation" close={() => setSearchModal(false)}><label className="model-search modal-search"><MagnifyingGlass size={19} /><input autoFocus aria-label="Search workspace" value={search} onChange={event => setSearch(event.target.value)} placeholder="Search projects and conversations…" /></label><div className="search-results">{state.projects.filter(p => !p.closed).map(p => <div key={p.id}><button onClick={() => void run(async () => { await callState('project.select', { projectID: p.id }); setPage('chat'); setSearchModal(false) })}><Folder size={18} /><span>{p.name}</span><ArrowRight size={15} /></button>{p.sessions.filter(s => !s.archived && `${s.title} ${p.name}`.toLowerCase().includes(search.toLowerCase())).map(s => <button key={s.id} className="search-session" onClick={() => void run(async () => { await callState('project.select', { projectID: p.id }); await callState('session.select', { projectID: p.id, sessionID: s.id }); setPage('chat'); setSearchModal(false) })}><ChatCircle size={17} /><span>{s.title}</span><small>{p.name}</small></button>)}</div>)}{!state.projects.some(p => !p.closed) && <p className="muted search-empty">Open a project to start building your workspace.</p>}</div><Button onClick={() => { setSearchModal(false); openProject() }}><FolderPlus size={17} />Open another project</Button></Modal>}
+    {mcpModal && <McpDialog server={editingMcp} close={() => setMcpModal(false)} save={async (command, payload) => { await callState(command, payload); setMcpModal(false); setNotice('MCP configuration saved, disconnected. Review it, then connect when ready.') }} />}
+    {searchModal && <WorkspaceSwitcher projects={state.projects} projectsOnly={projectsOnly} close={() => setSearchModal(false)} choose={(projectID, sessionID) => void switchProject(projectID, sessionID)} open={() => { setSearchModal(false); openProject() }} />}
     {rename && <Modal title="Rename conversation" close={() => setRename(false)}><form onSubmit={event => { event.preventDefault(); void run(async () => { await callState('session.rename', { projectID: project?.id, sessionID: session?.id, title: renameTitle }); setRename(false) }) }}><label className="field"><span>Conversation name</span><input autoFocus required maxLength={140} value={renameTitle} onChange={event => setRenameTitle(event.target.value)} /></label><Button primary type="submit">Save name</Button></form></Modal>}
     {oauth && <Modal title="Sign in to your MCP server" close={() => setOauth(null)}><p className="muted">{oauth.instructions}</p><Button primary onClick={() => void bridge.invoke('external.open', { url: oauth.url })}><ArrowSquareOut size={16} />Open sign-in page</Button><p className="quiet-note">Waiting for authorization. This app does not ask for your server password.</p>{(oauth.mode === 'code' || oauth.paste) && <form onSubmit={event => { event.preventDefault(); void run(() => bridge.invoke('mcp.authComplete', { ...oauth, code: oauthCode })) }}><label className="field"><span>Authorization code or callback URL</span><input required value={oauthCode} onChange={event => setOauthCode(event.target.value)} /></label><Button type="submit">Complete sign-in</Button></form>}</Modal>}
   </div>
@@ -411,9 +462,4 @@ function ProviderDialog({ close, connect, secureStorage }: { close: () => void; 
       </form>}
     </>}
   </Modal>
-}
-
-function McpDialog({ close, save }: { close: () => void; save: (payload: Record<string, unknown>) => Promise<void> }) {
-  const [name, setName] = useState(''), [type, setType] = useState('remote'), [url, setUrl] = useState(''), [command, setCommand] = useState(''), [error, setError] = useState(''), [working, setWorking] = useState(false)
-  return <Modal title="A new connection." close={close}><p className="modal-description">Add a tool server to your workspace. It stays disconnected until you choose to connect.</p><form onSubmit={async event => { event.preventDefault(); setWorking(true); setError(''); try { await save({ name, type, url, command }) } catch (e) { setError(niceError(e)) } finally { setWorking(false) } }}><label className="field"><span>Server name</span><input autoFocus required pattern="[a-zA-Z0-9_-]{1,60}" placeholder="e.g. project-docs" value={name} onChange={event => setName(event.target.value)} /></label><div className="segmented-control"><button type="button" className={type === 'remote' ? 'active' : ''} onClick={() => setType('remote')}><PlugsConnected size={16} />Remote URL</button><button type="button" className={type === 'local' ? 'active' : ''} onClick={() => setType('local')}><TerminalWindow size={16} />Local command</button></div>{type === 'remote' ? <label className="field"><span>MCP server URL</span><input type="url" required placeholder="https://your-server.example/mcp" value={url} onChange={event => setUrl(event.target.value)} /><small>Streamable HTTP. OAuth sign-in is offered when the server supports it.</small></label> : <label className="field"><span>Executable and arguments (JSON array)</span><textarea required placeholder={'["npx", "-y", "your-mcp-server"]'} value={command} onChange={event => setCommand(event.target.value)} /><small>Runs with your user permissions. No shell expansion. Install any required runtime yourself; CIQ will not request an admin password.</small></label>}{error && <p className="inline-error" role="alert">{error}</p>}<div className="button-row"><Button onClick={close}>Cancel</Button><Button primary type="submit" disabled={working}><Plus size={16} />{working ? 'Saving…' : 'Save server'}</Button></div></form></Modal>
 }

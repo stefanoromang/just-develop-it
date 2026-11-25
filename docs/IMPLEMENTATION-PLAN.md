@@ -15,7 +15,7 @@ Kind: software — an installed developer workspace, not a marketing landing pag
 
 Electron with sandboxed renderer + narrowly scoped preload IPC. React is bundled locally; no remote renderer scripts or analytics. Pinned, MIT-licensed OpenCode 2.2.6 engine runs as an owned child process, with an app-specific config/data/cache/state tree. Never alter the installed OpenCode app or its configuration. Keep model credentials in Electron safeStorage and never send them to the renderer after saving. Reject Linux's insecure basic_text fallback; offer session-only credentials instead.
 
-The sole required onboarding credential is a CollectivIQ Developer/Gateway API key. Endpoint: https://api.prod.collectiviq.ai/v1. GET /models is authoritative; no fabricated model catalog or Best of the Best capability. Standard keys are a distinct platform API and not assumed compatible. Additional provider credentials are optional.
+No onboarding credential is required for OpenCode's free models. CollectivIQ Developer/Gateway keys are optional. Endpoint: https://api.prod.collectiviq.ai/v1. GET /models is authoritative; no fabricated model catalog or Best of the Best capability. Standard keys are a distinct platform API and not assumed compatible. Additional provider credentials are optional.
 
 Model refresh: manual, daily or weekly while the app is open, plus catch-up on next launch. Never silently switch an existing conversation's model. Persistent project notes are explicit and editable, scoped to the project, and sent only with that project's prompts.
 
@@ -25,6 +25,17 @@ Model refresh: manual, daily or weekly while the app is open, plus catch-up on n
 - Debian/Linux: portable tarball installed under ~/.local/opt/ciq-developer-terminal, launcher and desktop entry under ~/.local. No .deb install or sudo requirement. Chromium sandbox must remain enabled; do not recommend --no-sandbox.
 - Windows: per-user NSIS (perMachine:false, allowElevation:false), or portable executable. Existing OS WebView/runtime/Chromium support can still impose platform prerequisites.
 - OS builds must run on their respective CI runners. macOS can be tested locally; Linux/Windows are not verified by a successful macOS build.
+- Release publication requires both Mac CPU variants, Windows x64 per-user and portable, and Linux x64 portable; checks include Ubuntu 22.04/24.04 and Debian 12/13 container userland. A missing target blocks publication rather than silently shipping an incomplete platform set.
+
+## 0.4.0 scope
+
+- MCP parsing/validation is shared in `electron/mcp.cjs`; UI, native IPC, preload
+  allowlist, types and tests cover import, edit and safe disabled defaults.
+- Workspace sorting/search is shared in `src/workspace.ts`; persistent pins and
+  canonical project selection live in Store. Drafts remain memory-only per
+  project/conversation; the main process confirms renderer close guards.
+- Preserve official brand assets and existing workflows. No speculative PTY,
+  cloud sync, account system or dependency upgrade is included.
 
 ## Validation boundary
 

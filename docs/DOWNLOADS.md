@@ -21,13 +21,13 @@ The preview is unsigned; SmartScreen can warn. If organizational policy blocks
 unsigned apps, contact your IT team. Do not disable protection or elevate the
 program to work around policy.
 
-## Linux — x64 desktop
+## Debian / Ubuntu Linux — x64 desktop
 
 Extract the downloaded archive into a directory you own:
 
 ```sh
 mkdir -p "$HOME/Applications/CIQ-Developer-Terminal"
-tar -xzf "$HOME/Downloads/CIQ-Developer-Terminal-0.3.1-linux-x64.tar.gz" \
+tar -xzf "$HOME/Downloads/CIQ-Developer-Terminal-0.4.0-linux-x64.tar.gz" \
   -C "$HOME/Applications/CIQ-Developer-Terminal"
 ```
 
@@ -48,9 +48,10 @@ administrator-provided prerequisites. CIQ does not turn off the sandbox.
 If a Linux keyring is unavailable, choose session-only key storage. The app
 rejects Electron's insecure `basic_text` credential backend.
 
-## macOS — Apple Silicon
+## macOS — Apple Silicon and Intel
 
-Extract the macOS arm64 ZIP and move the `.app` into `~/Applications`, not the
+Choose `mac-arm64.zip` for Apple Silicon (M-series), or `mac-x64.zip` for Intel.
+Extract the ZIP and move the `.app` into `~/Applications`, not the
 system `/Applications` folder. Open it from Finder. Preview downloads are
 unsigned/not notarized. Do not disable Gatekeeper to install them.
 
@@ -60,15 +61,15 @@ Compare the SHA-256 hash with the checksum file attached to the same release:
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\CIQ-Developer-Terminal-0.3.1-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\CIQ-Developer-Terminal-0.4.0-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 ```sh
 # Linux
-sha256sum CIQ-Developer-Terminal-0.3.1-linux-x64.tar.gz
+sha256sum CIQ-Developer-Terminal-0.4.0-linux-x64.tar.gz
 
 # macOS
-shasum -a 256 'CIQ-Developer-Terminal-0.3.1-mac-arm64.zip'
+shasum -a 256 'CIQ-Developer-Terminal-0.4.0-mac-arm64.zip'
 ```
 
 Use the actual name of your download if it differs from these examples.
@@ -96,7 +97,7 @@ API catalog.
 CIQ 0.2.0 and later check this repository's GitHub releases about twice a week,
 catch up on launch, and download newer versions automatically. Each download is
 SHA-256 verified before installation, and CIQ asks before restarting. The 0.1.2
-preview has no updater, so install 0.3.1 manually once.
+preview has no updater, so install the latest published release manually once.
 
 ## Troubleshooting
 

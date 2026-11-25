@@ -21,7 +21,11 @@ if (!asar) {
   process.exit(1)
 }
 const resources = path.dirname(asar)
-const output = { CIQ_PACKAGE_RESOURCES: resources, CIQ_PACKAGE_APP_ROOT: asar }
+const executable = process.platform === 'darwin'
+  ? path.join(path.dirname(resources), 'MacOS', 'CIQ Developer Terminal')
+  : path.join(path.dirname(resources), process.platform === 'win32' ? 'CIQ Developer Terminal.exe' : 'ciq-developer-terminal')
+if (!fs.existsSync(executable)) throw new Error(`Packaged executable not found: ${executable}`)
+const output = { CIQ_PACKAGE_RESOURCES: resources, CIQ_PACKAGE_APP_ROOT: asar, CIQ_PACKAGE_EXECUTABLE: executable }
 for (const [name, value] of Object.entries(output)) {
   console.log(`${name}=${value}`)
   if (process.env.GITHUB_ENV) fs.appendFileSync(process.env.GITHUB_ENV, `${name}=${value}\n`)

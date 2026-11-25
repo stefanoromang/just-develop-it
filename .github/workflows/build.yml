@@ -1,23 +1,34 @@
 name: Build per-user desktop packages
 on:
   workflow_dispatch:
+  pull_request:
   push:
+    branches: ['main']
     tags: ['v*']
 permissions:
   contents: read
 jobs:
   package:
     timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: macos-latest
             package: mac
+            arch: arm64
+          - os: macos-15-intel
+            package: mac
+            arch: x64
           - os: ubuntu-22.04
             package: linux
+            arch: x64
           - os: windows-2022
             package: win
+            arch: x64
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v5
@@ -26,6 +37,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Verify pinned native engine installation
+        run: node node_modules/@opencode/cli/postinstall.mjs
       - run: npm test
       - run: npm run build
       - name: Desktop and native IPC smoke tests
@@ -34,13 +47,15 @@ jobs:
           npx electron tests/desktop-smoke.cjs
           npx electron tests/main-smoke.cjs
           npx electron tests/history-smoke.cjs
+          npx electron tests/workflow-smoke.cjs
       - name: Sandboxed Linux desktop smoke tests
         if: runner.os == 'Linux'
         run: |
           dbus-run-session -- xvfb-run -a npx electron tests/desktop-smoke.cjs
           dbus-run-session -- xvfb-run -a npx electron tests/main-smoke.cjs
           dbus-run-session -- xvfb-run -a npx electron tests/history-smoke.cjs
-      - run: npx electron-builder --${{ matrix.package }} --publish never
+          dbus-run-session -- xvfb-run -a npx electron tests/workflow-smoke.cjs
+      - run: npx electron-builder --${{ matrix.package }} --${{ matrix.arch }} --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Resolve packaged resources
@@ -62,7 +77,7 @@ jobs:
         run: dbus-run-session -- xvfb-run -a node scripts/smoke-launch.mjs release/linux-unpacked/ciq-developer-terminal
       - name: Launch actual macOS package
         if: runner.os == 'macOS'
-        run: node scripts/smoke-launch.mjs "release/mac-arm64/CIQ Developer Terminal.app/Contents/MacOS/CIQ Developer Terminal"
+        run: node scripts/smoke-launch.mjs "${{ env.CIQ_PACKAGE_EXECUTABLE }}"
       - name: Launch actual Windows package
         if: runner.os == 'Windows'
         run: node scripts/smoke-launch.mjs "release/win-unpacked/CIQ Developer Terminal.exe"
@@ -119,8 +134,30 @@ jobs:
         # The outer Docker profile must allow nested namespaces. Chromium's
         # renderer sandbox stays enabled and is asserted by the smoke test.
         run: docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconfined ciq-debian-test
+  ubuntu:
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: ciq-developer-terminal-Linux-X64
+          path: release
+      - name: Validate portable download on Ubuntu 24.04 as a normal user
+        run: |
+          set -euo pipefail
+          test "$(id -u)" != 0
+          mkdir ubuntu-package
+          tar -xzf release/CIQ-Developer-Terminal-*-linux-x64.tar.gz -C ubuntu-package
+          executable="$(find ubuntu-package -type f -name ciq-developer-terminal -print -quit)"
+          test -n "$executable"
+          dbus-run-session -- xvfb-run -a node scripts/smoke-launch.mjs "$executable"
   publish:
-    needs: [package, debian]
+    needs: [package, debian, ubuntu]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04
     permissions:
@@ -141,6 +178,9 @@ jobs:
           cd release
           cat SHA256SUMS-*.txt > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
+          for asset in "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-mac-arm64.zip" "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-mac-x64.zip" "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-windows-x64-setup.exe" "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-windows-x64-portable.exe" "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"; do
+            test -s "$asset"
+          done
           cd ..
           version="${GITHUB_REF_NAME#v}"
           gh release create "$GITHUB_REF_NAME" release/*.zip release/*.tar.gz release/*.exe release/SHA256SUMS*.txt --verify-tag --title "CIQ Developer Terminal $version" --notes-file "docs/RELEASE-$version.md" --latest

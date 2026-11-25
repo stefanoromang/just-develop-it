@@ -6,6 +6,7 @@ npm test
 dbus-run-session -- xvfb-run -a npx electron tests/desktop-smoke.cjs
 dbus-run-session -- xvfb-run -a npx electron tests/main-smoke.cjs
 dbus-run-session -- xvfb-run -a npx electron tests/history-smoke.cjs
+dbus-run-session -- xvfb-run -a npx electron tests/workflow-smoke.cjs
 # Validate the Ubuntu-built downloadable tarball against Debian userland too.
 mkdir -p /work/debian-package
 tar -xzf /work/release/CIQ-Developer-Terminal-*-linux-x64.tar.gz -C /work/debian-package

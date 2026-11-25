@@ -1,4 +1,34 @@
-# Validation — November 7, 2026
+# Validation
+
+## 0.4.0 — November 25, 2026
+
+- TypeScript/Vite production build passes. **49 unit/engine/fixture tests pass**,
+  including new MCP import validation, all-or-nothing duplicate protection,
+  environment/header reference restrictions, project search and missing folders.
+- Local macOS arm64 Electron checks pass: responsive desktop (1440, 1024, 768,
+  390px), saved conversation reopen, native IPC, project pin/filter/search,
+  keyboard switcher, per-conversation draft isolation, final command-output
+  draining/exit status, MCP dialog layouts, and unfinished-work close guard.
+- Native IPC validates MCP preview/import/edit/remove using inert disabled remote
+  configurations; no third-party MCP is contacted. The existing real local MCP
+  fixture still verifies explicit connect/disconnect and restart persistence.
+- Packaged macOS app builds and its bundled engine resolves inside
+  `app.asar.unpacked`. Actual packaged launch reports app 0.4.0, OpenCode 2.2.6,
+  renderer ready, sandbox enabled and 10 free catalog models. One measured
+  launch/verify/shutdown run took **3,062 ms**; this is not a comparative benchmark.
+- `npm audit --omit=dev`: zero reported runtime dependency findings. Full audit
+  still reports six moderate build-only electron-builder/minimatch-chain findings.
+  No forced downgrade or unverified dependency override was applied.
+- Release workflow now runs on main/PRs and requires native Apple Silicon/Intel
+  Mac, Windows x64 and Ubuntu 22.04 packaging; Ubuntu 24.04 packaged launch; Debian
+  12/13 non-root containers; and all five checksummed artifacts before publishing.
+  **Cross-platform 0.4.0 results remain pending the new Actions run.** Previous
+  releases do not establish that these source changes passed on other OSes.
+- No user production app, user database or credential vault was changed. Drafts
+  remain memory-only; close confirmation is not disk persistence. No live paid
+  generation, real remote OAuth, signing/notarization or bare-metal Linux check.
+
+Earlier validation records below are historical, not current release guarantees.
 
 ## 0.3.2 saved-history crash regression
 

@@ -1,7 +1,7 @@
 export type Model = { id: string; providerID: string; name: string; provider: string; tools: boolean | null; context: number | null; free?: boolean }
 export type Session = { id: string; title: string; model: string; created: number; archived?: boolean }
-export type Project = { id: string; name: string; directory: string; memory: string; memoryEnabled: boolean; sessions: Session[]; activeSessionID?: string; closed?: boolean }
-export type Mcp = { name: string; config: { type: 'local' | 'remote'; url?: string; command?: string[]; disabled?: boolean } }
+export type Project = { id: string; name: string; directory: string; memory: string; memoryEnabled: boolean; sessions: Session[]; activeSessionID?: string; closed?: boolean; pinned?: boolean; opened?: number }
+export type Mcp = { name: string; config: { type: 'local' | 'remote'; url?: string; command?: string[]; disabled?: boolean; environment?: Record<string, string>; headers?: Record<string, string>; cwd?: string; oauth?: boolean; codemode?: boolean; timeout?: Record<string, number> } }
 export type ProviderConnection = { id: string; name: string; env: string[]; connected: boolean; credentialStatus: 'saved' | 'session' | 'missing' | 'unavailable' }
 export type ProviderOption = { id: string; name: string; env: string[]; connected: boolean }
 export type UpdateInfo = {

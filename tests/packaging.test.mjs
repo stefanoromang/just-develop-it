@@ -24,3 +24,14 @@ test('Linux download is extractable without a root package manager', async () =>
   assert.doesNotMatch(main, /sandbox:\s*false/)
   assert.equal(installer.includes('sudo '), false)
 })
+
+test('every release requires both Mac architectures, Windows user packages, Ubuntu and Debian checks', async () => {
+  const workflow = await fs.readFile(new URL('../.github/workflows/build.yml', import.meta.url), 'utf8')
+  assert.match(workflow, /pull_request:/)
+  for (const runner of ['macos-latest', 'macos-15-intel', 'windows-2022', 'ubuntu-22.04', 'ubuntu-24.04']) assert.ok(workflow.includes(runner), `Missing ${runner}`)
+  assert.match(workflow, /version: \['12', '13'\]/)
+  assert.match(workflow, /needs: \[package, debian, ubuntu\]/)
+  for (const artifact of ['mac-arm64.zip', 'mac-x64.zip', 'windows-x64-setup.exe', 'windows-x64-portable.exe', 'linux-x64.tar.gz']) assert.ok(workflow.includes(artifact))
+  assert.match(workflow, /\/currentuser/)
+  assert.match(workflow, /tests\/workflow-smoke\.cjs/)
+})

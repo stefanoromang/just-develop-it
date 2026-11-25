@@ -8,6 +8,7 @@ const {
 const { Engine } = require('./engine.cjs')
 const { discoverInWorker } = require('./imports.cjs')
 const { singleFlight } = require('./tasks.cjs')
+const { parseMcpImport, addMcps } = require('./mcp.cjs')
 const {
   CHECK_INTERVAL, isUpdateCheckDue, checkForUpdate, downloadUpdate, installUpdate, macBundlePath, verifyDownloaded,
 } = require('./updates.cjs')
@@ -18,7 +19,7 @@ const userDirectory = process.env.CIQ_TEST_USER_DATA || path.join(app.getPath('a
 app.setPath('userData', userDirectory)
 let store, engine, window, quitting = false, refreshTimer, refreshInFlight
 let updateTimer, updateCheckInFlight, updateDownload
-let updateLaunchTimer, shuttingDown = false
+let updateLaunchTimer, shuttingDown = false, closeApproved = false
 let importCandidates = new Map(), importScan
 let updateRuntime = { downloading: false, progress: 0, ready: false, installing: false, error: '', downloaded: null }
 
@@ -229,6 +230,7 @@ async function action(command, p = {}) {
     await engine.stop()
     await engine.ensure()
     await refreshModels()
+    broadcast({ type: 'ciq.engine.restarted', data: {} })
     return store.publicState()
   }
   if (command === 'diagnostics') {
@@ -275,8 +277,18 @@ async function action(command, p = {}) {
     return store.publicState()
   }
   if (command === 'project.select') {
+    await store.selectProject(p.projectID)
+    return store.publicState()
+  }
+  if (command === 'project.pin') {
+    store.project(p.projectID).pinned = p.pinned === true
+    await store.save(); return store.publicState()
+  }
+  if (command === 'project.reveal') {
     const project = store.project(p.projectID)
-    store.state.activeProjectID = project.id; await store.save(); return store.publicState()
+    const error = await shell.openPath(project.directory)
+    if (error) throw new Error('This project folder could not be opened. Check that it still exists and is accessible.')
+    return
   }
   if (command === 'project.close') {
     const project = store.project(p.projectID)
@@ -390,8 +402,25 @@ async function action(command, p = {}) {
   }
   if (command === 'mcp.add') {
     const mcp = validateMcp(p)
-    if (store.state.mcps.some(m => m.name === mcp.name)) throw new Error('A server already uses that name.')
-    store.state.mcps.push(mcp); await store.save(); await engine.config(); return store.publicState()
+    store.state.mcps = addMcps(store.state.mcps, [mcp])
+    await store.save(); await engine.config(); return store.publicState()
+  }
+  if (command === 'mcp.preview') return parseMcpImport(text(p.source, 256_000))
+  if (command === 'mcp.import') {
+    store.state.mcps = addMcps(store.state.mcps, parseMcpImport(text(p.source, 256_000)))
+    await store.save(); await engine.config(); return store.publicState()
+  }
+  if (command === 'mcp.edit') {
+    const index = store.state.mcps.findIndex(m => m.name === p.name)
+    if (index < 0) throw new Error('Server not found.')
+    const mcp = validateMcp(p)
+    store.state.mcps[index] = mcp
+    await store.save(); await engine.config()
+    // Clear location-scoped runtime overrides too; editing always disconnects.
+    if (engine.url) for (const project of store.state.projects) {
+      await engine.request('PUT', `/api/experimental/mcp/${encodeURIComponent(mcp.name)}`, { config: mcp.config }, project.directory)
+    }
+    return store.publicState()
   }
   if (command === 'mcp.remove') {
     if (!store.state.mcps.some(m => m.name === p.name)) throw new Error('Server not found.')
@@ -436,7 +465,7 @@ async function action(command, p = {}) {
     if (info.data.cwd !== project.directory) throw new Error('This command belongs to another project.')
     if (command === 'shell.stop') return engine.request('DELETE', `/api/shell/${shellID}`, undefined, project.directory)
     const output = await engine.request('GET', `/api/shell/${shellID}/output?limit=32768&cursor=${Number.isSafeInteger(p.cursor) && p.cursor >= 0 ? p.cursor : 0}`, undefined, project.directory)
-    return { ...output, status: info.data.status }
+    return { ...output, status: info.data.status, exit: info.data.exit }
   }
   if (command === 'mcp.toggle') {
     const mcp = store.state.mcps.find(m => m.name === p.name)
@@ -536,6 +565,16 @@ async function createWindow() {
     icon: path.join(__dirname, '..', 'assets', 'icon.png'), show: false,
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.on('will-prevent-unload', async event => {
+    // Electron otherwise silently cancels a renderer's unsaved-work guard.
+    if (closeApproved) { event.preventDefault(); return }
+    const choice = await dialog.showMessageBox(window, {
+      type: 'warning', buttons: ['Keep working', 'Close workspace'], defaultId: 0, cancelId: 0,
+      message: 'Close with unfinished work?',
+      detail: 'There are unsent drafts or running commands/conversations. Drafts are kept only while this window stays open. Closing stops the local engine.',
+    })
+    if (choice.response === 1) { closeApproved = true; window.close() }
+  })
   window.webContents.on('render-process-gone', async (_event, details) => {
     if (shuttingDown || details.reason === 'clean-exit') return
     const choice = await dialog.showMessageBox(window, { type: 'error', buttons: ['Reload workspace', 'Quit'], defaultId: 0, message: 'The workspace display stopped.', detail: 'Saved projects and conversations are intact. Reload the display to reconnect.' })
@@ -613,7 +652,10 @@ else {
   app.on('window-all-closed', () => { app.quit() })
   app.on('before-quit', event => {
     if (quitting) return
-    event.preventDefault(); quitting = true; shuttingDown = true
+    event.preventDefault()
+    // Ask the renderer's unsaved-work guard before stopping owned processes.
+    if (window && !window.isDestroyed() && !closeApproved) { window.close(); return }
+    quitting = true; shuttingDown = true
     clearInterval(refreshTimer); clearInterval(updateTimer); clearTimeout(updateLaunchTimer)
     Promise.allSettled([engine?.stop(), store?.queue, store?.vaultQueue]).finally(() => app.quit())
   })

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowSquareOut, Check, Copy, X } from '@phosphor-icons/react'
 import ReactMarkdown from 'react-markdown'
 import { bridge } from './bridge'
@@ -28,7 +28,7 @@ export function Markdown({ text }: { text: string }) {
   }}>{text}</ReactMarkdown>
 }
 
-export function MessageView({ message }: { message: Message }) {
+export const MessageView = memo(function MessageView({ message }: { message: Message }) {
   const [copied, setCopied] = useState(false)
   const content = message.type === 'user' ? message.metadata?.ciqDisplayText || message.text || '' : (message.content || []).filter(c => c.type === 'text').map(c => c.text || '').join('\n')
   return <article className={`message ${message.type}`}>
@@ -42,7 +42,7 @@ export function MessageView({ message }: { message: Message }) {
     {message.error && <p className="error-text">{errorMessage(message.error, 'The model request failed.')}</p>}
     </div>
   </article>
-}
+})
 
 export function AgentQuestion({ form, answer, cancel }: { form: AgentForm; answer: (answer: Record<string, unknown>) => void; cancel: () => void }) {
   const [values, setValues] = useState<Record<string, any>>(() => Object.fromEntries(form.fields.filter(f => f.default !== undefined).map(f => [f.key, f.default])))

@@ -8,7 +8,7 @@ An independently designed, CollectivIQ-first desktop developer workspace with
 a left sidebar, project conversations, editable project memory, MCP controls,
 OpenCode's free coding models out of the box, and optional provider keys.
 
-**Version 0.3.2 · Preview** · [Downloads](https://github.com/stefanoromang/ciq-developer-terminal/releases)
+**Version 0.4.0 · Preview** · [Downloads](https://github.com/stefanoromang/ciq-developer-terminal/releases)
 · [Build and installation](#build) · [Original OpenCode source](https://github.com/anomalyco/opencode)
 
 ![CIQ Developer Terminal workspace with left-side navigation and CollectivIQ branding](docs/images/workspace.png)
@@ -33,22 +33,25 @@ This is an independent project, not an official OpenCode or CollectivIQ distribu
 ## Downloads and platform status
 
 Use the [GitHub Releases page](https://github.com/stefanoromang/ciq-developer-terminal/releases).
-Windows x64 setup/portable, Linux x64 portable and macOS Apple Silicon packages
-are built natively by the release workflow. Linux is tested on Ubuntu 22.04;
-Debian desktop use still depends on the required libraries and sandbox support.
+The release workflow requires Windows x64 setup/portable, Linux x64 portable,
+and macOS Apple Silicon **and Intel** packages. Publication is blocked until
+native checks, Ubuntu 24.04 launch checks and Debian 12/13 container checks pass.
+Check the Actions run and attached assets for actual release availability;
+workflow configuration is not proof that all target checks passed.
 Downloads are **unsigned**, and the macOS preview is **not notarized**.
 
 | Download | Format |
 |---|---|
-| [Windows x64 installer](https://github.com/stefanoromang/ciq-developer-terminal/releases/download/v0.3.2/CIQ-Developer-Terminal-0.3.2-windows-x64-setup.exe) | Per-user setup, no installer elevation |
-| [Windows x64 portable](https://github.com/stefanoromang/ciq-developer-terminal/releases/download/v0.3.2/CIQ-Developer-Terminal-0.3.2-windows-x64-portable.exe) | Run without installing |
-| [Linux x64 portable](https://github.com/stefanoromang/ciq-developer-terminal/releases/download/v0.3.2/CIQ-Developer-Terminal-0.3.2-linux-x64.tar.gz) | Extract and run as your user |
-| [macOS Apple Silicon](https://github.com/stefanoromang/ciq-developer-terminal/releases/download/v0.3.2/CIQ-Developer-Terminal-0.3.2-mac-arm64.zip) | Extract into `~/Applications` |
+| Windows x64 installer · `windows-x64-setup.exe` | Per-user setup, no installer elevation |
+| Windows x64 portable · `windows-x64-portable.exe` | Run without installing |
+| Debian / Ubuntu x64 · `linux-x64.tar.gz` | Extract and run as your user |
+| macOS Apple Silicon · `mac-arm64.zip` | Extract into `~/Applications` |
+| macOS Intel · `mac-x64.zip` | Extract into `~/Applications` |
 
 See [download instructions](docs/DOWNLOADS.md) and
-[0.3.2 release notes](docs/RELEASE-0.3.2.md).
+[0.4.0 release notes](docs/RELEASE-0.4.0.md). Only download packages actually attached to a release.
 
-> **Updating from 0.1.2:** 0.1.2 has no updater. Install 0.3.0 once manually.
+> **Updating from 0.1.2:** 0.1.2 has no updater. Install the latest release once manually.
 > From 0.2.0 onward, CIQ checks its GitHub releases about twice a week and can
 > download and install newer versions itself.
 
@@ -60,6 +63,13 @@ See [download instructions](docs/DOWNLOADS.md) and
   the bundled engine exposes by pasting a key; keys are kept in CIQ's encrypted
   vault and injected only into the isolated engine.
 - One left sidebar for projects, conversations, models, MCPs and memory.
+- **Fast project switching:** ⌘/Ctrl P, keyboard navigation, path search, pinned
+  projects, sidebar filtering and a persistent project context bar.
+- **MCP import and editing:** paste Claude/Cursor or OpenCode JSON/JSONC,
+  review before importing, edit servers, and configure environment-backed
+  headers, working directories and timeouts. Saved/imported servers stay disabled.
+- **Safer unfinished work:** per-conversation drafts for the window session,
+  close confirmation, and command output drained through the final exit status.
 - **Import projects in bulk** from Claude Code, Codex, Cursor, OpenCode,
   VS Code and Windsurf. Discover local folders, select all or search/filter,
   and bring them into the sidebar. Choose folders from any other app too.
@@ -95,6 +105,7 @@ npm ci
 npm run build
 npm test
 npm run test:desktop
+npm run test:workflow
 npm start
 ```
 
@@ -116,7 +127,7 @@ open "$HOME/Applications/CIQ Developer Terminal.app"
 
 The installer creates `~/Applications/CIQ Developer Terminal.app`, never writes to system `/Applications`, and refuses to overwrite an existing app. For distribution, build the ZIP on macOS and have the developer sign and notarize it. **This local preview is unsigned/not notarized**; Gatekeeper can warn. Do not disable Gatekeeper or strip quarantine as an installation step.
 
-### Debian / Linux
+### Debian / Ubuntu Linux
 
 ```sh
 npm run package:linux
@@ -148,7 +159,7 @@ The workflow in `.github/workflows/build.yml` builds native artifacts on separat
    otherwise start chat-only; declared chat-only models never get tools forced on.
 4. Choose a model, then open a project folder. Each project has its own
    conversation list and editable notes.
-5. Add MCP servers in **MCP connections**. New servers stay disconnected until explicitly connected. Local commands execute as your user; review them before connecting. Remote servers can use OAuth when advertised. API-key-header MCP connections are not implemented in this preview.
+5. Add MCP servers in **MCP connections** with a remote URL, local JSON command array, or **Paste JSON**. Review the import before saving; duplicate names are never overwritten. Editing disconnects a server until explicitly reconnected. Remote servers use OAuth when advertised; advanced headers/environment use `{env:NAME}` references, not literal secrets. Required environment variables must be present when the application launches. Local commands run as your user; review them before connecting.
 6. Choose daily, weekly or manual model refresh. Checks happen while CIQ is open and catch up after relaunch. The previous successful inventory survives failures. Existing conversation selections never change automatically.
 7. CIQ checks this repository's GitHub releases about twice a week, catches up
    on launch, and downloads a newer version when one exists. The download is
@@ -168,6 +179,12 @@ instruction files. This is folder import, not conversion of proprietary chat
 histories or cloud-only Claude Projects. Remote-only workspaces must be available
 locally. App metadata formats can vary; manual folder selection is always available.
 See [supported import sources](docs/RELEASE-0.3.0.md#import-your-projects).
+
+Use **⌘/Ctrl P** to switch projects by name/path, with ↑/↓ and Enter, or
+**⌘/Ctrl K** to include conversation titles. Pin frequent projects and filter the
+sidebar. Each conversation keeps its own unsent draft while the window stays open;
+drafts do not persist after quitting. The context bar shows the selected folder
+before you send a prompt or run a command. **⌘/Ctrl `** toggles the command panel.
 
 ### Memory and privacy
 
@@ -189,8 +206,8 @@ engine responsiveness, available model counts and renderer sandbox status.
 saved conversations. Restart stops any currently running engine requests.
 The interface also offers recovery after rendering errors.
 
-The release workflow validates native Windows/macOS/Ubuntu packages and adds
-Debian 12/13 non-root desktop-container checks. See the Actions run for actual
+The release workflow requires native Windows/macOS (Intel and Apple Silicon)/Ubuntu
+packages, Ubuntu 24.04 launch checks and Debian 12/13 non-root desktop-container checks. See the Actions run for actual
 pass/fail status; the matrix alone is not evidence of a passing release.
 Debian containers exercise Debian libraries and userland under the host kernel,
 not every bare-metal desktop setup. Linux packages target glibc desktop systems.

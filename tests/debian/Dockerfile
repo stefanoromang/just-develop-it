@@ -11,5 +11,5 @@ WORKDIR /work
 COPY --chown=ciq:ciq . .
 RUN chown ciq:ciq /work
 USER ciq
-RUN npm ci && npm run build
+RUN npm ci && node node_modules/@opencode/cli/postinstall.mjs && npm run build
 CMD ["bash", "tests/debian/run.sh"]
