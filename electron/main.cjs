@@ -3,7 +3,7 @@ const path = require('node:path')
 const fs = require('node:fs/promises')
 const {
   Store, fetchModels, shouldRefresh, validateMcp, memoryPrompt,
-  modelKey, findModel, normalizeEngineModels, mergeModels, FREE_PROVIDER,
+  modelKey, findModel, normalizeEngineModels, mergeModels,
 } = require('./core.cjs')
 const { Engine } = require('./engine.cjs')
 const { discoverInWorker } = require('./imports.cjs')
@@ -50,23 +50,15 @@ function requireSession(project, id) {
   return encodeURIComponent(id)
 }
 function providerNames() {
-  const names = { [FREE_PROVIDER]: 'OpenCode Zen', collectiviq: 'CollectivIQ' }
+  const names = { collectiviq: 'CollectivIQ' }
   for (const provider of store.state.providers) names[provider.id] = provider.name
   return names
-}
-function allowedProviders() {
-  return [FREE_PROVIDER, 'collectiviq', ...store.state.providers.map(provider => provider.id)]
 }
 function currentSession(project, sessionID) {
   return project.sessions.find(session => session.id === (sessionID || project.activeSessionID))
 }
 async function requireModelCredential(model) {
-  if (model.providerID === FREE_PROVIDER && model.free) return
-  if (model.providerID === 'collectiviq') {
-    if (!await store.getKey()) throw new Error('Reconnect your CollectivIQ key or choose a free model.')
-  } else if (!await store.getProviderKey(model.providerID)) {
-    throw new Error(`Reconnect ${model.provider} in Model library or choose a free model.`)
-  }
+  return store.requireModelCredential(model)
 }
 async function emitState() {
   syncUpdateRuntime()
@@ -89,9 +81,11 @@ async function refreshModels() {
   if (refreshInFlight) return refreshInFlight
   refreshInFlight = (async () => {
     const key = await store.getKey().catch(() => null)
+    const authorized = await store.activeProviderIDs()
+    if (!authorized.length) return store.publicState()
     // Fetch independent catalogs concurrently rather than paying both latencies
     // in sequence. Preserve each provider's previous catalog on failure.
-    const engineCatalog = engine.request('GET', '/api/model').then(payload => ({ payload }), error => ({ error }))
+    const engineCatalog = authorized.some(id => id !== 'collectiviq') ? engine.request('GET', '/api/model').then(payload => ({ payload }), error => ({ error })) : null
     let gatewayModels = []
     let gatewayError = ''
     if (key) {
@@ -100,39 +94,39 @@ async function refreshModels() {
         gatewayError = error.message
         // Keep a previously validated catalog instead of silently dropping it.
         gatewayModels = store.state.models.filter(model => model.providerID === 'collectiviq')
-        if (!store.state.freeEnabled && !store.state.providers.length) throw error
       }
     }
     let engineModels = []
     let engineError = ''
-    if (store.state.freeEnabled || store.state.providers.length) {
+    if (engineCatalog) {
       try {
         const result = await engineCatalog
         if (result.error) throw result.error
         const payload = result.payload
-        engineModels = normalizeEngineModels(payload, providerNames(), allowedProviders())
+        engineModels = normalizeEngineModels(payload, providerNames(), authorized.filter(id => id !== 'collectiviq'))
       } catch (error) {
         engineError = error.message
-        engineModels = store.state.models.filter(model => model.providerID !== 'collectiviq' && allowedProviders().includes(model.providerID))
+        engineModels = store.state.models.filter(model => model.providerID !== 'collectiviq' && authorized.includes(model.providerID))
       }
     }
     const models = mergeModels(gatewayModels, engineModels)
     if (shuttingDown) return store.publicState()
     if (!models.length) {
-      throw new Error(gatewayError || engineError || 'No models are available. Enable free models or connect a provider.')
+      throw new Error(gatewayError || engineError || 'This provider returned no chat models. Check the API key and model access in your provider account.')
     }
     const previous = new Set(store.state.models.map(modelKey))
     store.state.newModels = models.filter(model => !previous.has(modelKey(model))).map(modelKey)
     store.state.models = models
     store.state.lastRefresh = Date.now()
     const selected = findModel(models, store.state.selectedModel)
-    store.state.selectedModel = modelKey(selected || models.find(model => model.free) || models[0])
+    store.state.selectedModel = modelKey(selected || models.find(model => model.providerID === 'collectiviq') || models[0])
     await store.save()
     await engine.config()
     await emitState()
-    if (gatewayError && engineModels.length) {
+    if (gatewayError) {
       broadcast({ type: 'ciq.refresh.error', data: { message: `CollectivIQ models could not refresh. ${gatewayError}` } })
     }
+    if (engineError) broadcast({ type: 'ciq.refresh.error', data: { message: `Provider models could not refresh. ${engineError}` } })
     return await store.publicState()
   })().finally(() => { refreshInFlight = null })
   return refreshInFlight
@@ -242,7 +236,7 @@ async function action(command, p = {}) {
       version: app.getVersion(), platform: process.platform, arch: process.arch,
       engine: { status: engine.status, version: info?.version || '', responseMs: Math.round(performance.now() - started), error },
       runtime: { electron: process.versions.electron, node: process.versions.node },
-      models: store.state.models.length, freeModels: store.state.models.filter(model => model.free).length,
+      models: (await store.publicState()).models.length, authentication: 'api-key-required',
       secureStorage: store.canEncrypt(), rendererSandbox: window?.webContents.getLastWebPreferences().sandbox === true,
     }
   }
@@ -299,11 +293,6 @@ async function action(command, p = {}) {
     store.state.activeProjectID = store.state.projects.find(x => !x.closed)?.id
     await store.save(); return store.publicState()
   }
-  if (command === 'free.enable') {
-    store.state.freeEnabled = true
-    await store.save(); await engine.config()
-    return refreshModels()
-  }
   if (command === 'key.connect') {
     if (p.type !== 'developer') throw new Error('Use a Developer/Gateway key for model access. Standard keys are for the separate platform API.')
     const key = text(p.key, 4096).trim()
@@ -338,6 +327,7 @@ async function action(command, p = {}) {
     if (p.selectedModel !== undefined) {
       const selected = findModel(store.state.models, p.selectedModel)
       if (!selected) throw new Error('Choose a currently available model.')
+      await requireModelCredential(selected)
       store.state.selectedModel = modelKey(selected)
     }
     await store.save(); await engine.config(); return store.publicState()
@@ -346,7 +336,7 @@ async function action(command, p = {}) {
     const payload = await engine.request('GET', '/api/integration')
     const connected = new Set((await store.publicState()).providers.filter(provider => provider.connected).map(provider => provider.id))
     const data = (payload.data || [])
-      .filter(integration => integration?.methods?.some(method => method.type === 'env' && method.names?.length))
+      .filter(integration => integration.id !== 'opencode' && integration.id !== 'collectiviq' && integration?.methods?.some(method => method.type === 'env' && method.names?.length))
       .map(integration => ({
         id: integration.id,
         name: integration.name || integration.id,
@@ -358,6 +348,7 @@ async function action(command, p = {}) {
   }
   if (command === 'provider.connect') {
     const providerID = text(p.providerID, 100)
+    if (['opencode', 'collectiviq'].includes(providerID)) throw new Error('Choose a key-based provider from the list; use Connect CollectivIQ for the gateway.')
     if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(providerID)) throw new Error('Choose a provider from the list.')
     const key = text(p.key, 8192).trim()
     if (key.length < 8 || /\s/.test(key)) throw new Error('Paste a valid provider API key.')
@@ -638,11 +629,9 @@ else {
     const catchUp = async () => {
       if (shuttingDown) return
       const key = await store.getKey().catch(() => null)
-      const hasFree = store.state.models.some(model => model.providerID === FREE_PROVIDER)
-      const needsFree = store.state.freeEnabled && !hasFree
       const needsModels = !store.state.models.length
       const due = shouldRefresh(store.state.lastRefresh, store.state.cadence)
-      if (needsFree || needsModels || (due && (key || store.state.freeEnabled || store.state.providers.length))) {
+      if ((needsModels || due) && (key || store.state.providers.length)) {
         await refreshModels().catch(error => broadcast({ type: 'ciq.refresh.error', data: { message: error.message } }))
       }
     }

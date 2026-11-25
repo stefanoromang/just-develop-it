@@ -27,8 +27,8 @@ pinned by CIQ Developer Terminal.
 ## What Stefano's application adds
 
 - A separately implemented desktop interface with a left-side workspace.
-- Free OpenCode models on launch, optional CollectivIQ/provider keys, and an
-  API-derived model catalog with a free-only filter.
+- CollectivIQ-first, API-key-only model access, a setup checklist and an
+  API-derived model catalog with provider filtering and an inline model picker.
 - Encrypted key persistence and saved/session-only connection status.
 - Project/conversation organization and explicit local project notes.
 - Bulk import of local project folders from Claude Code, Codex, Cursor,

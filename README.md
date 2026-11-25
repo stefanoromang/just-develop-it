@@ -6,9 +6,9 @@
 
 An independently designed, CollectivIQ-first desktop developer workspace with
 a left sidebar, project conversations, editable project memory, MCP controls,
-OpenCode's free coding models out of the box, and optional provider keys.
+CollectivIQ models through your Developer API key, and other API-key providers.
 
-**Version 0.4.0 · Preview** · [Downloads](https://github.com/stefanoromang/ciq-developer-terminal/releases)
+**Version 0.5.0 · Preview** · [Downloads](https://github.com/stefanoromang/ciq-developer-terminal/releases)
 · [Build and installation](#build) · [Original OpenCode source](https://github.com/anomalyco/opencode)
 
 ![CIQ Developer Terminal workspace with left-side navigation and CollectivIQ branding](docs/images/workspace.png)
@@ -49,7 +49,7 @@ Downloads are **unsigned**, and the macOS preview is **not notarized**.
 | macOS Intel · `mac-x64.zip` | Extract into `~/Applications` |
 
 See [download instructions](docs/DOWNLOADS.md) and
-[0.4.0 release notes](docs/RELEASE-0.4.0.md). Only download packages actually attached to a release.
+[0.5.0 release notes](docs/RELEASE-0.5.0.md). Only download packages actually attached to a release.
 
 > **Updating from 0.1.2:** 0.1.2 has no updater. Install the latest release once manually.
 > From 0.2.0 onward, CIQ checks its GitHub releases about twice a week and can
@@ -57,9 +57,11 @@ See [download instructions](docs/DOWNLOADS.md) and
 
 ## Features
 
-- **Free models on first launch.** OpenCode's free coding models work without a
-  CollectivIQ key or any other provider key.
-- **Bring your own provider when you want one.** Add CollectivIQ or any provider
+- **API-key access only.** Built-in keyless models are removed. Connect CollectivIQ
+  or another supported provider with your own key before using a model.
+- **Simple setup:** connect a key → open a project → choose a model. Pick models
+  directly from the composer without leaving the conversation.
+- **Bring your own provider.** Add CollectivIQ or a key-based provider
   the bundled engine exposes by pasting a key; keys are kept in CIQ's encrypted
   vault and injected only into the isolated engine.
 - One left sidebar for projects, conversations, models, MCPs and memory.
@@ -84,10 +86,9 @@ See [download instructions](docs/DOWNLOADS.md) and
 
 ## What you need
 
-- **Nothing, to start.** Free OpenCode models are enabled by default. They are
-  rate-limited by OpenCode and can change or be unavailable at times.
-- **Optional:** a CollectivIQ Developer/Gateway API key for reliable access to
-  your account's models, or an API key for another supported provider.
+- A **CollectivIQ Developer/Gateway API key**, or an API key for another supported
+  provider. You can browse projects and existing conversations without a key,
+  but generation requires a key connected inside CIQ. Provider charges apply.
 - macOS, a desktop Debian/Linux environment, or Windows supported by Electron 45 and the bundled engine.
 - Local MCP commands may need separately installed runtimes. No npm, Python, Git or system-library installation happens silently.
 
@@ -150,10 +151,10 @@ The workflow in `.github/workflows/build.yml` builds native artifacts on separat
 
 ## Workflow
 
-1. On first launch, choose **Use free models** to start with OpenCode's free
-   models immediately. No key is required.
-2. Optional: connect a CollectivIQ Developer/Gateway key, or add another
-   provider in **Model library → Connect another provider**.
+1. Click **Connect an API key** on the setup checklist. Paste a CollectivIQ
+   Developer/Gateway key, or choose **Use another provider’s API key**.
+2. Open a project folder. In **Models & API keys**, connect/manage providers;
+   choose a model directly from the composer’s model picker.
 3. Optionally enable tools for gateway models whose catalog omits capability
    metadata, **only if your gateway supports OpenAI tool calls**. Unknown models
    otherwise start chat-only; declared chat-only models never get tools forced on.
@@ -215,11 +216,11 @@ not every bare-metal desktop setup. Linux packages target glibc desktop systems.
 ### Scope
 
 - Not full OpenCode parity: no diff/revert viewer, PTY emulator, file attachment UI, provider OAuth/account manager, automatic project-memory extraction, or team sync.
-- Free model availability, model names and rate limits are controlled by OpenCode and can change without notice. A `429` free-usage limit is reported as a rate limit, not as a broken key.
+- No automatic keyless fallback. Upgrades remove old keyless catalogs while retaining history and notes. Choose a key-connected replacement to continue a legacy conversation; it is never switched silently.
 - Third-party providers are connected by API key only in this preview. Providers that require browser OAuth or an external command are not offered in the provider dialog.
 - Automatic updates install only releases that contain a matching platform asset and a SHA-256 checksum file. 0.1.2 users must install 0.2.0 manually once.
 - No latency, RAM, or package-size improvement over OpenCode has been established. Electron and the native engine are substantial dependencies. The frontend itself is bundled locally without remote scripts or analytics.
-- Live gateway and live free-model generation depend on the provider. Fixtures and local engine tests do not establish live provider compatibility, pricing, account entitlement, or consensus availability.
+- Live generation depends on your provider. Fixtures and local engine tests do not establish live provider compatibility, pricing, account entitlement, or consensus availability.
 - Release signing/notarization, validation on a Debian host and broader end-user OS coverage remain release tasks. Windows and Ubuntu Linux native CI smoke tests pass for the published x64 previews.
 
 Brand assets and colors are sourced from CollectivIQ's official site. See `THIRD-PARTY-NOTICES.md` and `docs/IMPLEMENTATION-PLAN.md` for provenance and architecture.

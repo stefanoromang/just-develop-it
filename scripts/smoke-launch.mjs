@@ -26,6 +26,7 @@ try {
   assert.equal(result.engine.version, '2.2.6')
   assert.equal(result.rendererSandbox, true)
   assert.equal(result.rendererReady, true)
-  assert.ok(result.freeModels > 0)
+  assert.equal(result.models, 0)
+  assert.equal(result.authentication, 'api-key-required')
   console.log(JSON.stringify({ ...result, packagedLaunchMs: Math.round(performance.now() - start) }, null, 2))
 } finally { await fs.rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }) }

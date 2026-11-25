@@ -27,7 +27,7 @@ Extract the downloaded archive into a directory you own:
 
 ```sh
 mkdir -p "$HOME/Applications/CIQ-Developer-Terminal"
-tar -xzf "$HOME/Downloads/CIQ-Developer-Terminal-0.4.0-linux-x64.tar.gz" \
+tar -xzf "$HOME/Downloads/CIQ-Developer-Terminal-0.5.0-linux-x64.tar.gz" \
   -C "$HOME/Applications/CIQ-Developer-Terminal"
 ```
 
@@ -61,36 +61,35 @@ Compare the SHA-256 hash with the checksum file attached to the same release:
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\CIQ-Developer-Terminal-0.4.0-windows-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\CIQ-Developer-Terminal-0.5.0-windows-x64-setup.exe -Algorithm SHA256
 ```
 
 ```sh
 # Linux
-sha256sum CIQ-Developer-Terminal-0.4.0-linux-x64.tar.gz
+sha256sum CIQ-Developer-Terminal-0.5.0-linux-x64.tar.gz
 
 # macOS
-shasum -a 256 'CIQ-Developer-Terminal-0.4.0-mac-arm64.zip'
+shasum -a 256 'CIQ-Developer-Terminal-0.5.0-mac-arm64.zip'
 ```
 
 Use the actual name of your download if it differs from these examples.
 
 ## First launch
 
-1. Choose **Use free models** to start immediately with OpenCode's free coding
-   models. No API key is required.
+1. Choose **Connect an API key**. Connect CollectivIQ with a Developer/Gateway key,
+   or choose **Use another provider’s API key**. Generation always requires a key.
 2. Open a project folder, or use **Import projects → Find projects** for Claude
    Code, Codex, Cursor, OpenCode, VS Code or Windsurf folders. Select all shown
    for bulk import. **Choose folders…** accepts multiple directories from any app.
-3. Optional: connect a CollectivIQ Developer/Gateway key, or add another
-   provider in **Model library → Connect another provider**. Never put a key in
+3. Manage credentials in **Models & API keys → Add another provider**. Choose a
+   model from the composer without leaving your conversation. Never put a key in
    a GitHub issue or send it in chat.
 4. Keep **Save API key securely for future launches** checked to restore keys
    automatically. Provider cards show saved/session-only/reconnect status.
 5. Add MCP servers, and approve tool execution when appropriate.
 
-Free model availability and rate limits are controlled by OpenCode. CollectivIQ
-model access, costs and Best of the Best availability depend on the account and
-API catalog.
+Model access, costs, quotas and Best of the Best availability depend on your
+provider account and API catalog. There is no automatic keyless fallback.
 
 ## Updates
 
@@ -105,4 +104,5 @@ Use **Settings → Engine health & recovery → Check engine** for a local statu
 report. **Restart engine** stops current requests and reconnects to saved
 conversations. Copy the diagnostics when reporting a reproducible problem.
 For a missing or moved project, reopen its new folder path. If a saved key
-cannot be unlocked, free models remain available while you reconnect that key.
+cannot be unlocked, projects and saved history remain available while you reconnect
+the key. Models from disconnected providers stay hidden until reconnected.

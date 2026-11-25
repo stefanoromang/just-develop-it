@@ -49,7 +49,7 @@ test('real engine consumes fixture streaming chat, gates tool execution, and pro
   const engine = new Engine(store, event => events.push(event))
   engine.config = async () => {
     const file = path.join(store.directory, 'engine', 'config', 'opencode', 'opencode.json')
-    const config = engineConfig(store.state)
+    const config = engineConfig(store.state, ['collectiviq'])
     config.providers.collectiviq.settings.baseURL = `http://127.0.0.1:${server.address().port}/v1`
     await atomicJSON(file, config)
     return file

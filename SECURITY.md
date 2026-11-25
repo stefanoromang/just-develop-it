@@ -15,6 +15,9 @@ before disclosing exploit details. Do not use a public issue to share secrets.
   plugins, instructions and skills, which can affect the engine.
 - Saved gateway and provider keys use Electron safeStorage; Linux's insecure `basic_text`
   fallback is rejected. Session-only storage is available.
+- Generation requires a key connected inside CIQ. The native prompt/model actions
+  check credentials even for cached catalogs. Built-in keyless providers are
+  excluded; the isolated engine allows only currently keyed providers by default.
 - Prompt/context data is sent to the selected provider model. MCP tools can send
   their inputs to the configured server.
 - The macOS preview is unsigned and not notarized. Do not disable OS security

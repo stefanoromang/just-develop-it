@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron')
 const commands = new Set([
   'state', 'workspace.guard', 'project.open', 'project.select', 'project.close', 'memory.save',
   'project.discover', 'project.import', 'project.importFolders', 'project.pin', 'project.reveal',
-  'free.enable', 'key.connect', 'key.disconnect', 'models.refresh', 'settings.save',
+  'key.connect', 'key.disconnect', 'models.refresh', 'settings.save',
   'provider.list', 'provider.connect', 'provider.disconnect',
   'updates.check', 'updates.download', 'updates.install', 'updates.skip', 'updates.settings',
   'session.create', 'session.select', 'session.messages', 'session.prompt',

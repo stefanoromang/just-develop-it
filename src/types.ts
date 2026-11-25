@@ -1,4 +1,4 @@
-export type Model = { id: string; providerID: string; name: string; provider: string; tools: boolean | null; context: number | null; free?: boolean }
+export type Model = { id: string; providerID: string; name: string; provider: string; tools: boolean | null; context: number | null }
 export type Session = { id: string; title: string; model: string; created: number; archived?: boolean }
 export type Project = { id: string; name: string; directory: string; memory: string; memoryEnabled: boolean; sessions: Session[]; activeSessionID?: string; closed?: boolean; pinned?: boolean; opened?: number }
 export type Mcp = { name: string; config: { type: 'local' | 'remote'; url?: string; command?: string[]; disabled?: boolean; environment?: Record<string, string>; headers?: Record<string, string>; cwd?: string; oauth?: boolean; codemode?: boolean; timeout?: Record<string, number> } }
@@ -13,7 +13,7 @@ export type UpdateInfo = {
 export type Workspace = {
   projects: Project[]; activeProjectID?: string; connected: boolean; secureStorage: boolean; models: Model[]; selectedModel: string
   cadence: 'daily' | 'weekly' | 'manual'; lastRefresh: number; toolsConfirmed: boolean; mcps: Mcp[]; newModels?: string[]
-  gateway: string; freeProvider: string; freeEnabled: boolean; modelsAvailable: boolean; providers: ProviderConnection[]; updates: UpdateInfo; credentialStatus?: string; credentialError?: string
+  gateway: string; modelsAvailable: boolean; providers: ProviderConnection[]; updates: UpdateInfo; credentialStatus?: string; credentialError?: string
 }
 export type EngineError = string | { type?: string; message?: string; status?: number; response?: unknown }
 export type Content = { type: string; text?: string; name?: string; id?: string; state?: { status: string; input?: unknown; content?: { type: string; text?: string }[]; error?: EngineError } }

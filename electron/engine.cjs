@@ -38,7 +38,7 @@ class Engine {
   }
   async writeConfig() {
     const file = path.join(this.store.directory, 'engine', 'config', 'opencode', 'opencode.json')
-    const config = engineConfig(this.store.state)
+    const config = engineConfig(this.store.state, await this.store.activeProviderIDs())
     const serialized = JSON.stringify(config)
     if (serialized !== this.lastConfig) {
       await atomicJSON(file, config)
@@ -146,7 +146,7 @@ class Engine {
         if (key) message = String(message).replaceAll(key, '[redacted]')
       }
       if (/free usage limit|FreeUsageLimitError/i.test(String(message))) {
-        message = 'OpenCode’s free-model limit was reached. Try again later or connect another provider in Model library.'
+        message = 'The provider usage limit was reached. Check your API account quota or choose another key-connected provider.'
       }
       throw new Error(String(message).slice(0, 700))
     }

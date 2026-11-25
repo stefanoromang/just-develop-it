@@ -32,7 +32,7 @@ test('failed serialized tasks do not poison later writes', async () => {
   assert.deepEqual(calls, [1, 2, 3])
 })
 
-test('locked credentials do not block free-model engine startup or public state', { timeout: 90_000 }, async t => {
+test('locked credentials do not block local engine startup or project history', { timeout: 90_000 }, async t => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ciq-locked-test-'))
   t.after(() => fs.rm(root, { recursive: true, force: true }))
   const store = await new Store(root, { isEncryptionAvailable: () => true, decryptString() { throw new Error('locked') } }).load()

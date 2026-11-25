@@ -2,6 +2,11 @@ const { app, BrowserWindow } = require('electron')
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const assert = require('node:assert/strict')
+const { mkdtempSync, rmSync } = require('node:fs')
+const os = require('node:os')
+const userData = mkdtempSync(path.join(os.tmpdir(), 'ciq-desktop-ui-'))
+app.setPath('userData', userData)
+app.once('will-quit', () => rmSync(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
 let window
 // Xvfb has no physical GPU. Keep the sandbox enabled with software rendering.
 if (process.platform === 'linux') app.disableHardwareAcceleration()
@@ -36,20 +41,30 @@ app.whenReady().then(async () => {
   }
   window.setContentSize(1440, 960)
   await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Open sidebar"]')?.click()`)
-  for (const [label, heading] of [['MCP connections', 'MCP connections'], ['Project memory', 'Project memory'], ['Model library', 'Model library'], ['Settings', 'Settings']]) {
+  for (const [label, heading] of [['MCP connections', 'MCP connections'], ['Project memory', 'Project memory'], ['Models & API keys', 'Models & API keys'], ['Settings', 'Settings']]) {
     await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.main-nav>button,.settings-link')).find(b => b.textContent.trim().startsWith(${JSON.stringify(label)}))?.click()`)
     await waitFor(`document.querySelector('h1')?.textContent === ${JSON.stringify(heading)}`)
     await window.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
     await fs.writeFile(path.join(__dirname, '..', 'test-results', `${label.toLowerCase().replaceAll(' ', '-')}.png`), (await window.webContents.capturePage()).toPNG())
   }
-  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Connect key').click()`)
+  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.main-nav button')).find(b => b.textContent.trim() === 'Models & API keys').click()`)
+  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Connect CollectivIQ').click()`)
   await waitFor('Boolean(document.querySelector("dialog[open]"))')
-  await fs.writeFile(path.join(__dirname, '..', 'test-results', 'onboarding-free.png'), (await window.webContents.capturePage()).toPNG())
-  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('dialog button')).find(b => b.textContent.includes('CollectivIQ Developer key'))?.click()`)
   await waitFor('Boolean(document.querySelector("dialog input[type=\\"password\\"]"))')
   const modal = await window.webContents.executeJavaScript(`({label: document.querySelector('dialog').getAttribute('aria-labelledby'), focusedInside: document.querySelector('dialog').contains(document.activeElement), title: document.querySelector('dialog h2').textContent, password: Boolean(document.querySelector('dialog input[type="password"]'))})`)
   assert.equal(modal.focusedInside, true)
   assert.equal(modal.password, true)
+  assert.equal(modal.title, 'Connect CollectivIQ')
+  assert.doesNotMatch(await window.webContents.executeJavaScript('document.body.textContent'), /Use free models|OpenCode Zen|Free models only/)
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Show API key"]').click()`)
+  assert.equal(await window.webContents.executeJavaScript(`Boolean(document.querySelector('dialog input[type="text"]'))`), true)
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Hide API key"]').click()`)
+  assert.equal(await window.webContents.executeJavaScript(`Boolean(document.querySelector('dialog input[type="password"]'))`), true)
+  for (const [width, height] of [[768, 1024], [390, 844]]) {
+    window.setContentSize(width, height)
+    await window.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+    assert.equal(await window.webContents.executeJavaScript('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth'), true)
+  }
   await fs.writeFile(path.join(__dirname, '..', 'test-results', 'onboarding.png'), (await window.webContents.capturePage()).toPNG())
   assert.deepEqual(errors, [])
   await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Close dialog"]').click()`)

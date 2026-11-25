@@ -1,5 +1,37 @@
 # Validation
 
+## 0.5.0 — API-key-only workspace, November 25, 2026
+
+- TypeScript/Vite build and **52 unit/engine/fixture tests pass** locally on macOS
+  arm64. Added regression checks for removing legacy keyless catalogs without
+  losing conversation links/notes; mandatory keys for every provider; hiding
+  disconnected catalogs; and real-engine deny-by-default model policies.
+- Native startup from a legacy `freeEnabled` fixture shows no available models.
+  The removed `free.enable` IPC action and attempts to connect the built-in
+  keyless provider are rejected. Provider list excludes it.
+- Desktop smoke tests pass at 1440/1024/768/390px, including CollectivIQ setup,
+  key visibility toggling and narrow-dialog overflow checks. No captured renderer
+  console errors. Browser caches for desktop/history/workflow tests are isolated.
+- Workflow checks pass for the inline model picker, search/selection, project
+  switching, drafts and final command output. Native checks verify the CollectivIQ
+  dialog's alternate-provider flow and key input for Anthropic, MCP preview/import,
+  engine restart and cancel/confirm quit. All use fixtures, not real model keys.
+- Legacy saved history still opens/reopens with structured errors; its unavailable
+  model is clearly identified rather than silently replaced. No user conversations
+  or notes are deleted by migration.
+- The macOS arm64 ZIP is built under `release/0.5.0/`, leaving the finished 0.4.0
+  app/ZIP untouched. Packaged native IPC, saved-history reopen and bundled-engine
+  checks pass. An actual app launch reports version 0.5.0, renderer ready, sandbox
+  enabled, zero models without credentials and `authentication: api-key-required`.
+  One launch/verify/shutdown run took 2,691 ms; not a comparative benchmark.
+- ZIP SHA-256: `2552eb0472d0a096283b5d7afe34f12b2d0fdf25eb2ebbc44e0a52ac6ed07d1b`.
+- Cross-platform 0.5.0 packaging is not established by these local tests. Existing
+  no-admin installer settings and complete release gate remain. Signing/notarization,
+  live provider key acceptance and third-party OAuth are not tested.
+
+Historical records below describe earlier behavior, including removed free-model
+access, and do not override the current API-key requirement.
+
 ## 0.4.0 — November 25, 2026
 
 - TypeScript/Vite production build passes. **49 unit/engine/fixture tests pass**,

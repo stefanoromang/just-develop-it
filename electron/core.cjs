@@ -4,8 +4,6 @@ const { randomUUID } = require('node:crypto')
 const { validateMcp } = require('./mcp.cjs')
 
 const GATEWAY = 'https://api.prod.collectiviq.ai/v1'
-const FREE_PROVIDER = 'opencode'
-const FREE_PROVIDER_NAME = 'OpenCode Zen'
 const intervals = { daily: 86_400_000, weekly: 604_800_000, manual: Infinity }
 
 function shouldRefresh(last, cadence, now = Date.now()) {
@@ -41,16 +39,14 @@ function normalizeModels(payload) {
       name: typeof item.name === 'string' ? item.name.slice(0, 180) : item.id,
       tools: typeof caps.tools === 'boolean' ? caps.tools : typeof item.supports_tools === 'boolean' ? item.supports_tools : null,
       context: Number.isFinite(item.context_window) && item.context_window > 0 ? item.context_window : null,
-      free: false,
     })
   }
   if (!models.length) throw new Error('This key returned no chat models. Use a Developer/Gateway key, not a Standard platform key.')
   return models.sort((a, b) => a.name.localeCompare(b.name))
 }
 
-// The bundled engine already knows OpenCode's free models and every provider
-// in its catalog. Only providers the user enabled may be offered or selected.
-function normalizeEngineModels(payload, providerNames = {}, allowed = [FREE_PROVIDER]) {
+// Catalog entries are not authorization: only explicit key-based providers qualify.
+function normalizeEngineModels(payload, providerNames = {}, allowed = []) {
   if (!payload || !Array.isArray(payload.data)) throw new Error('The coding engine returned an invalid model catalog.')
   const allow = new Set(allowed)
   const seen = new Set()
@@ -58,20 +54,18 @@ function normalizeEngineModels(payload, providerNames = {}, allowed = [FREE_PROV
   for (const item of payload.data) {
     if (!item || typeof item.modelID !== 'string' || !item.modelID.trim()) continue
     const providerID = typeof item.providerID === 'string' ? item.providerID : ''
-    if (!providerID || !allow.has(providerID)) continue
+    if (!providerID || providerID === 'opencode' || !allow.has(providerID)) continue
     if (item.type && item.type !== 'chat') continue
     const key = `${providerID}/${item.modelID}`
     if (seen.has(key)) continue
     seen.add(key)
-    const cost = Array.isArray(item.cost) ? item.cost : []
     models.push({
       id: item.modelID,
       providerID,
-      provider: providerNames[providerID] || (providerID === FREE_PROVIDER ? FREE_PROVIDER_NAME : providerID),
+      provider: providerNames[providerID] || providerID,
       name: typeof item.name === 'string' && item.name.trim() ? item.name.slice(0, 180) : item.modelID,
       tools: typeof item.capabilities?.tools === 'boolean' ? item.capabilities.tools : null,
       context: Number.isFinite(item.limit?.context) && item.limit.context > 0 ? item.limit.context : null,
-      free: cost.length > 0 && cost.every(entry => entry?.input === 0 && entry?.output === 0),
     })
   }
   return models.sort((a, b) => a.name.localeCompare(b.name))
@@ -104,8 +98,9 @@ async function fetchModels(key, { fetchImpl = fetch, baseURL = GATEWAY } = {}) {
   return normalizeModels(await response.json())
 }
 
-function engineConfig(state) {
-  const models = Array.isArray(state.models) ? state.models : []
+function engineConfig(state, authorizedProviders = []) {
+  const allowed = new Set(authorizedProviders.filter(id => id !== 'opencode'))
+  const models = (Array.isArray(state.models) ? state.models : []).filter(model => allowed.has(model.providerID || 'collectiviq'))
   const groups = new Map()
   for (const model of models) {
     const providerID = model.providerID || 'collectiviq'
@@ -129,8 +124,6 @@ function engineConfig(state) {
     }
   }
   const selected = findModel(models, state.selectedModel)
-  const allowed = new Set([FREE_PROVIDER, 'collectiviq', ...groups.keys()])
-  for (const provider of state.providers || []) if (provider?.id) allowed.add(provider.id)
   return {
     $schema: 'https://opencode.ai/config.json',
     update: 'disable',
@@ -138,7 +131,6 @@ function engineConfig(state) {
     ...(selected ? { model: `${selected.providerID || 'collectiviq'}/${selected.id}` } : {}),
     // Always show permission requests before tools run; no auto-execution bypass.
     permissions: [{ action: '*', resource: '*', effect: 'ask' }],
-    // Free OpenCode models and explicitly connected providers are usable.
     // Everything else stays blocked even if the host has unrelated credentials.
     policies: [
       { action: 'provider.use', resource: '*', effect: 'deny' },
@@ -154,20 +146,26 @@ function migrateState(state) {
   state.models = (Array.isArray(state.models) ? state.models : []).map(model => ({
     ...model,
     providerID: typeof model.providerID === 'string' && model.providerID ? model.providerID : 'collectiviq',
-    free: model.free === true,
   }))
-  const selected = findModel(state.models, state.selectedModel)
-  if (state.selectedModel && !selected) state.selectedModel = ''
-  else if (selected) state.selectedModel = modelKey(selected)
+  for (const model of state.models) delete model.free
+  // Qualify legacy session IDs before removing catalogs, so equal model names
+  // cannot silently redirect an old conversation to another provider.
   for (const project of state.projects || []) {
     for (const session of project.sessions || []) {
       const model = findModel(state.models, session.model)
       if (model) session.model = modelKey(model)
     }
   }
-  state.freeEnabled = state.freeEnabled !== false
+  const previousSelection = findModel(state.models, state.selectedModel)
+  state.models = state.models.filter(model => model.providerID !== 'opencode')
+  const selected = previousSelection?.providerID === 'opencode' ? null : findModel(state.models, state.selectedModel)
+  if (state.selectedModel && !selected) state.selectedModel = ''
+  else if (selected) state.selectedModel = modelKey(selected)
+  delete state.freeEnabled
+  delete state.freeProvider
+  if (Array.isArray(state.newModels)) state.newModels = state.newModels.filter(key => typeof key === 'string' && !key.startsWith('opencode/'))
   state.providers = Array.isArray(state.providers)
-    ? state.providers.filter(provider => provider && typeof provider.id === 'string' && provider.id && Array.isArray(provider.env))
+    ? state.providers.filter(provider => provider && typeof provider.id === 'string' && provider.id && provider.id !== 'opencode' && Array.isArray(provider.env))
     : []
   state.updates = {
     lastCheck: 0, latest: null, skippedVersion: '', autoDownload: true,
@@ -201,7 +199,7 @@ class Store {
     this.runtime = { version: '', update: {} }
     this.state = {
       version: 1, projects: [], models: [], mcps: [], cadence: 'daily', selectedModel: '',
-      lastRefresh: 0, toolsConfirmed: false, freeEnabled: true, providers: [],
+      lastRefresh: 0, toolsConfirmed: false, providers: [],
       updates: { lastCheck: 0, latest: null, skippedVersion: '', autoDownload: true },
     }
   }
@@ -306,6 +304,23 @@ class Store {
     }
     return env
   }
+  async activeProviderIDs() {
+    const ids = []
+    if (await this.getKey().catch(() => null)) ids.push('collectiviq')
+    for (const provider of this.state.providers) {
+      if (provider.id !== 'opencode' && await this.getProviderKey(provider.id).catch(() => null)) ids.push(provider.id)
+    }
+    return ids
+  }
+  async requireModelCredential(model) {
+    const providerID = model?.providerID || 'collectiviq'
+    if (providerID === 'opencode') throw new Error('Built-in keyless models are no longer available. Choose a model connected with your API key.')
+    if (providerID === 'collectiviq') {
+      if (!await this.getKey()) throw new Error('Connect your CollectivIQ Developer API key in Models & API keys.')
+    } else if (!this.state.providers.some(provider => provider.id === providerID) || !await this.getProviderKey(providerID)) {
+      throw new Error(`Connect ${model.provider || providerID} with your API key in Models & API keys.`)
+    }
+  }
   async addProject(directory, { save = true, sources = [] } = {}) {
     const canonical = await fs.realpath(directory)
     if (!(await fs.stat(canonical)).isDirectory()) throw new Error('Choose a project folder.')
@@ -356,20 +371,22 @@ class Store {
       try {
         connected = Boolean(await this.getProviderKey(provider.id))
         credentialStatus = this.providerKeys[provider.id] ? 'session' : this.savedProviderKeys[provider.id] ? 'saved' : 'missing'
-      } catch { /* keep free mode and other keys accessible */ }
+      } catch { /* keep project history and other keys accessible */ }
       providers.push({ ...provider, connected, credentialStatus })
     }
     let connected = false, credentialError = ''
     try { connected = Boolean(await this.getKey()) } catch (error) { credentialError = error.message }
+    const authorized = new Set([...(connected ? ['collectiviq'] : []), ...providers.filter(provider => provider.connected).map(provider => provider.id)])
+    const models = this.state.models.filter(model => model.providerID !== 'opencode' && authorized.has(model.providerID || 'collectiviq'))
     return {
       ...this.state,
+      models,
       connected, credentialError,
       credentialStatus: credentialError ? 'unavailable' : await fs.access(this.vault).then(() => this.canEncrypt() ? 'saved' : 'locked', () => this.key ? 'session' : 'missing'),
       providers,
       secureStorage: this.canEncrypt(),
       gateway: GATEWAY,
-      freeProvider: FREE_PROVIDER,
-      modelsAvailable: this.state.models.length > 0,
+      modelsAvailable: models.length > 0,
       updates: { ...this.state.updates, ...(this.runtime.update || {}), currentVersion: this.runtime.version || '' },
     }
   }
@@ -381,7 +398,7 @@ function memoryPrompt(project, text) {
 }
 
 module.exports = {
-  GATEWAY, FREE_PROVIDER, FREE_PROVIDER_NAME, Store, shouldRefresh, modelKey, findModel,
+  GATEWAY, Store, shouldRefresh, modelKey, findModel,
   normalizeModels, normalizeEngineModels, mergeModels, fetchModels, engineConfig,
   migrateState, atomicJSON, validateMcp, memoryPrompt,
 }

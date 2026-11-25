@@ -1,6 +1,11 @@
 const { app, BrowserWindow } = require('electron')
 const path = require('node:path')
 const assert = require('node:assert/strict')
+const { mkdtempSync, rmSync } = require('node:fs')
+const os = require('node:os')
+const userData = mkdtempSync(path.join(os.tmpdir(), 'ciq-history-ui-'))
+app.setPath('userData', userData)
+app.once('will-quit', () => rmSync(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
 if (process.platform === 'linux') app.disableHardwareAcceleration()
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: true, width: 1100, height: 800,
@@ -22,6 +27,7 @@ app.whenReady().then(async () => {
     assert.match(result.text, /Legacy tool error/)
     assert.match(result.text, /Provider fixture error/)
     assert.match(result.text, /Your previous conversation is available/)
+    assert.match(result.text, /model is unavailable/)
     assert.doesNotMatch(result.text, /DO-NOT-RENDER-RESPONSE|\[object Object\]/)
   }
   assert.deepEqual(errors, [])

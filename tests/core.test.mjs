@@ -5,14 +5,14 @@ import path from 'node:path'
 import os from 'node:os'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
-const { Store, normalizeModels, normalizeEngineModels, mergeModels, modelKey, findModel, migrateState, fetchModels, shouldRefresh, engineConfig, validateMcp, memoryPrompt, FREE_PROVIDER } = require('../electron/core.cjs')
+const { Store, normalizeModels, normalizeEngineModels, mergeModels, modelKey, findModel, migrateState, fetchModels, shouldRefresh, engineConfig, validateMcp, memoryPrompt } = require('../electron/core.cjs')
 const temporary = () => fs.mkdtemp(path.join(process.env.TMPDIR || os.tmpdir(), 'ciq-core-test-'))
 const encryption = { isEncryptionAvailable: () => true, encryptString: value => Buffer.from(`encrypted:${value}`), decryptString: value => value.toString().slice(10) }
 
 test('catalog is dynamic, deduplicated and excludes non-chat models', () => {
   assert.deepEqual(normalizeModels({ data: [{ id: 'coder-a', supports_tools: true }, { id: 'coder-a' }, { id: 'embed-one', type: 'embedding' }, { id: 'tts-voice' }, { id: '' }, { id: 'coder-b', name: 'B', capabilities: { tools: false }, context_window: 200000 }] }), [
-    { id: 'coder-b', name: 'B', providerID: 'collectiviq', provider: 'CollectivIQ', tools: false, context: 200000, free: false },
-    { id: 'coder-a', name: 'coder-a', providerID: 'collectiviq', provider: 'CollectivIQ', tools: true, context: null, free: false },
+    { id: 'coder-b', name: 'B', providerID: 'collectiviq', provider: 'CollectivIQ', tools: false, context: 200000 },
+    { id: 'coder-a', name: 'coder-a', providerID: 'collectiviq', provider: 'CollectivIQ', tools: true, context: null },
   ])
   assert.throws(() => normalizeModels({ data: [] }), /no chat models/)
   assert.throws(() => normalizeModels({ models: [] }), /invalid model catalog/)
@@ -94,7 +94,7 @@ test('MCP setup validates transport, saves disabled, and does not shell-expand c
   assert.deepEqual(validateMcp({ name: 'docs', type: 'local', command: '["node","$HOME/server.js"]' }).config.command, ['node', '$HOME/server.js'])
 })
 test('engine config uses V2 shape, no literal secret, and explicit tools capability', () => {
-  const config = engineConfig({ models: [{ id: 'unknown', name: 'Unknown', tools: null }, { id: 'chat', name: 'Chat', tools: false }], mcps: [], toolsConfirmed: true, selectedModel: 'collectiviq/unknown' })
+  const config = engineConfig({ models: [{ id: 'unknown', name: 'Unknown', tools: null }, { id: 'chat', name: 'Chat', tools: false }], mcps: [], toolsConfirmed: true, selectedModel: 'collectiviq/unknown' }, ['collectiviq'])
   assert.equal(config.providers.collectiviq.settings.apiKey, '{env:CIQ_GATEWAY_KEY}')
   assert.equal(config.providers.collectiviq.models.unknown.capabilities.tools, true)
   assert.equal(config.providers.collectiviq.models.chat.capabilities.tools, false)
@@ -102,22 +102,22 @@ test('engine config uses V2 shape, no literal secret, and explicit tools capabil
   assert.deepEqual(config.mcp, { servers: {} })
   assert.equal(config.model, 'collectiviq/unknown')
   const allowed = config.policies.filter(policy => policy.effect === 'allow').map(policy => policy.resource)
-  assert.deepEqual(allowed.sort(), ['collectiviq', 'opencode'])
+  assert.deepEqual(allowed.sort(), ['collectiviq'])
 })
-test('engine model catalog filters to allowed providers and marks zero-cost models free', () => {
+test('engine model catalog excludes built-in keyless models even when explicitly allowed', () => {
   const payload = { data: [
     { providerID: 'opencode', modelID: 'big-pickle', name: 'Big Pickle', type: 'chat', cost: [{ input: 0, output: 0 }], capabilities: { tools: true }, limit: { context: 200000 } },
     { providerID: 'opencode', modelID: 'paid-model', name: 'Paid', type: 'chat', cost: [{ input: 1, output: 2 }] },
-    { providerID: 'openai', modelID: 'gpt-x', name: 'GPT X', type: 'chat', cost: [{ input: 0, output: 0 }] },
+    { providerID: 'openai', modelID: 'gpt-x', name: 'GPT X', type: 'chat', capabilities: { tools: true }, limit: { context: 200000 }, cost: [{ input: 0, output: 0 }] },
     { providerID: 'opencode', modelID: 'image-one', name: 'Image', type: 'image' },
   ] }
-  const models = normalizeEngineModels(payload, {}, ['opencode'])
-  assert.deepEqual(models.map(model => model.id), ['big-pickle', 'paid-model'])
-  assert.equal(models[0].free, true)
-  assert.equal(models[0].provider, 'OpenCode Zen')
+  assert.deepEqual(normalizeEngineModels(payload), [])
+  const models = normalizeEngineModels(payload, { openai: 'OpenAI' }, ['opencode', 'openai'])
+  assert.deepEqual(models.map(model => model.id), ['gpt-x'])
+  assert.equal(models[0].provider, 'OpenAI')
   assert.equal(models[0].tools, true)
   assert.equal(models[0].context, 200000)
-  assert.equal(models[1].free, false)
+  assert.equal('free' in models[0], false)
 })
 test('model keys are provider-qualified and legacy bare ids still resolve', () => {
   const models = [
@@ -140,7 +140,7 @@ test('migration upgrades legacy workspaces without resetting projects or selecti
   assert.equal(migrated.projects[0].sessions[0].model, 'collectiviq/legacy-model')
   assert.equal(migrated.selectedModel, 'collectiviq/legacy-model')
   assert.equal(migrated.models[0].providerID, 'collectiviq')
-  assert.equal(migrated.freeEnabled, true)
+  assert.equal('freeEnabled' in migrated, false)
   assert.deepEqual(migrated.providers, [])
   assert.equal(migrated.updates.autoDownload, true)
 })
@@ -164,11 +164,12 @@ test('provider keys are encrypted, isolated from public state, and scoped per pr
   const reloaded = await new Store(root, encryption).load()
   assert.equal(await reloaded.getProviderKey('anthropic'), 'anthropic-fixture')
 })
-test('public state exposes free mode and update defaults without secrets', async () => {
+test('public state has no keyless access and preserves update defaults', async () => {
   const store = await new Store(await temporary(), encryption).load()
   const state = await store.publicState()
-  assert.equal(state.freeProvider, FREE_PROVIDER)
-  assert.equal(state.freeEnabled, true)
+  assert.equal('freeProvider' in state, false)
+  assert.equal('freeEnabled' in state, false)
+  assert.equal(state.modelsAvailable, false)
   assert.equal(state.connected, false)
   assert.equal(state.gateway, 'https://api.prod.collectiviq.ai/v1')
   assert.equal(state.updates.autoDownload, true)

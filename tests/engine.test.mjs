@@ -13,6 +13,7 @@ test('real pinned engine starts privately, persists sessions, guards API, and ru
   const directory = path.join(root, 'project')
   await fs.mkdir(directory)
   const store = await new Store(path.join(root, 'user'), { isEncryptionAvailable: () => false }).load()
+  await store.setKey('fixture-key-no-live-generation', false)
   store.state.models = [{ id: 'fixture-model', name: 'Fixture model', tools: false }]
   store.state.selectedModel = 'fixture-model'
   const events = []
