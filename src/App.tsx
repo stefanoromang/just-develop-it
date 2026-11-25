@@ -108,10 +108,7 @@ export default function App() {
   const isBusy = Boolean(session && busy[session.id])
   const hasDrafts = Object.values(drafts).some(value => value.trim())
   useEffect(() => {
-    if (!hasDrafts && !terminalRun && !Object.values(busy).some(Boolean)) return
-    const confirmClose = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = '' }
-    window.addEventListener('beforeunload', confirmClose)
-    return () => window.removeEventListener('beforeunload', confirmClose)
+    if (isDesktop) void bridge.invoke('workspace.guard', { dirty: hasDrafts || Boolean(terminalRun) || Object.values(busy).some(Boolean) }).catch(e => setError(niceError(e)))
   }, [hasDrafts, terminalRun, busy])
 
   const run = useCallback(async (task: () => Promise<any>) => {

@@ -13,9 +13,12 @@ const state = {
     downloading: false, progress: 0, ready: false, installing: false, error: '', downloaded: null, latest: null },
 }
 let reads = 0
+let guarded = false
 contextBridge.exposeInMainWorld('ciq', {
   async invoke(command, payload = {}) {
     if (command === 'state') return state
+    if (command === 'workspace.guard') { guarded = payload.dirty === true; return }
+    if (command === 'test.guard') return guarded
     if (command === 'project.select') state.activeProjectID = payload.projectID
     else if (command === 'project.pin') state.projects.find(project => project.id === payload.projectID).pinned = payload.pinned
     else if (command === 'session.select') state.projects.find(project => project.id === payload.projectID).activeSessionID = payload.sessionID

@@ -19,7 +19,7 @@ const userDirectory = process.env.CIQ_TEST_USER_DATA || path.join(app.getPath('a
 app.setPath('userData', userDirectory)
 let store, engine, window, quitting = false, refreshTimer, refreshInFlight
 let updateTimer, updateCheckInFlight, updateDownload
-let updateLaunchTimer, shuttingDown = false, closeApproved = false
+let updateLaunchTimer, shuttingDown = false, closeApproved = false, unfinishedWork = false, closePrompt = false
 let importCandidates = new Map(), importScan
 let updateRuntime = { downloading: false, progress: 0, ready: false, installing: false, error: '', downloaded: null }
 
@@ -224,6 +224,7 @@ async function installPendingUpdate() {
 async function action(command, p = {}) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('Invalid action payload.')
   if (command === 'state') return store.publicState()
+  if (command === 'workspace.guard') { unfinishedWork = p.dirty === true; return }
   if (command === 'engine.info') return engine.request('GET', '/api/info')
   if (command === 'engine.restart') {
     if (refreshInFlight) await refreshInFlight.catch(() => {})
@@ -565,15 +566,18 @@ async function createWindow() {
     icon: path.join(__dirname, '..', 'assets', 'icon.png'), show: false,
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  window.webContents.on('will-prevent-unload', async event => {
-    // Electron otherwise silently cancels a renderer's unsaved-work guard.
-    if (closeApproved) { event.preventDefault(); return }
+  window.on('close', async event => {
+    if (!unfinishedWork || closeApproved) return
+    event.preventDefault()
+    if (closePrompt) return
+    closePrompt = true
     const choice = await dialog.showMessageBox(window, {
       type: 'warning', buttons: ['Keep working', 'Close workspace'], defaultId: 0, cancelId: 0,
       message: 'Close with unfinished work?',
       detail: 'There are unsent drafts or running commands/conversations. Drafts are kept only while this window stays open. Closing stops the local engine.',
     })
-    if (choice.response === 1) { closeApproved = true; window.close() }
+    closePrompt = false
+    if (choice.response === 1) { closeApproved = true; app.quit() }
   })
   window.webContents.on('render-process-gone', async (_event, details) => {
     if (shuttingDown || details.reason === 'clean-exit') return
@@ -653,7 +657,7 @@ else {
   app.on('before-quit', event => {
     if (quitting) return
     event.preventDefault()
-    // Ask the renderer's unsaved-work guard before stopping owned processes.
+    // Ask about unfinished work before stopping owned processes.
     if (window && !window.isDestroyed() && !closeApproved) { window.close(); return }
     quitting = true; shuttingDown = true
     clearInterval(refreshTimer); clearInterval(updateTimer); clearTimeout(updateLaunchTimer)

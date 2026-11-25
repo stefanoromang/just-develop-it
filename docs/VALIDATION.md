@@ -9,6 +9,8 @@
   390px), saved conversation reopen, native IPC, project pin/filter/search,
   keyboard switcher, per-conversation draft isolation, final command-output
   draining/exit status, MCP dialog layouts, and unfinished-work close guard.
+- Native quit/cancel regression verifies that canceling close preserves both the
+  draft and engine PID; confirming close stops the owned engine cleanly.
 - Native IPC validates MCP preview/import/edit/remove using inert disabled remote
   configurations; no third-party MCP is contacted. The existing real local MCP
   fixture still verifies explicit connect/disconnect and restart persistence.
@@ -22,11 +24,16 @@
 - Release workflow now runs on main/PRs and requires native Apple Silicon/Intel
   Mac, Windows x64 and Ubuntu 22.04 packaging; Ubuntu 24.04 packaged launch; Debian
   12/13 non-root containers; and all five checksummed artifacts before publishing.
-  **Cross-platform 0.4.0 results remain pending the new Actions run.** Previous
+  **Cross-platform 0.4.0 results are blocked:** no run appeared after the push,
+  and manual workflow dispatch returned GitHub HTTP 500. No 0.4.0 release was
+  published; the existing complete 0.3.2 release remains available. Previous
   releases do not establish that these source changes passed on other OSes.
 - No user production app, user database or credential vault was changed. Drafts
   remain memory-only; close confirmation is not disk persistence. No live paid
   generation, real remote OAuth, signing/notarization or bare-metal Linux check.
+- Local deliverable: `release/CIQ-Developer-Terminal-0.4.0-mac-arm64.zip` plus
+  `release/SHA256SUMS-darwin-arm64.txt`. No incomplete Mac-only GitHub release
+  was substituted for the required cross-platform release.
 
 Earlier validation records below are historical, not current release guarantees.
 

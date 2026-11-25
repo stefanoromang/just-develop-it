@@ -23,6 +23,7 @@ export function McpDialog({ server, close, save }: { server?: Mcp; close: () => 
         if (!preview) { setPreview(await bridge.invoke('mcp.preview', { source })); return }
         await save('mcp.import', { source })
       } else {
+        if (advanced.length > 32_000) throw new Error('Advanced options must be smaller than 32 KB.')
         const extra = advanced.trim() ? JSON.parse(advanced) : {}
         if (!extra || Array.isArray(extra) || typeof extra !== 'object' || Object.keys(extra).some(key => !['environment', 'headers', 'cwd', 'oauth', 'timeout', 'codemode'].includes(key))) throw new Error('Advanced options must be an object containing environment, headers, cwd, oauth, timeout or codemode.')
         await save(server ? 'mcp.edit' : 'mcp.add', { ...extra, name, type: mode, ...(mode === 'remote' ? { url } : { command }) })

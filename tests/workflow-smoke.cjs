@@ -68,12 +68,7 @@ app.whenReady().then(async () => {
   }
   assert.deepEqual(errors, [])
   await js(`document.querySelector('button[aria-label="Close dialog"]').click()`)
-  const guarded = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('Unsent drafts must activate the close guard')), 3000)
-    window.webContents.once('will-prevent-unload', event => { clearTimeout(timer); event.preventDefault(); resolve() })
-  })
-  window.close()
-  await guarded
+  assert.equal(await js(`window.ciq.invoke('test.guard')`), true, 'Unsent drafts must activate the close guard')
   console.log('Project keyboard switching, pinning/filtering, isolated drafts, final command output and MCP modal layouts verified.')
   app.quit()
 }).catch(error => { console.error(error); app.exit(1) })

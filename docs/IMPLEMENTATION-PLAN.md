@@ -33,7 +33,8 @@ Model refresh: manual, daily or weekly while the app is open, plus catch-up on n
   allowlist, types and tests cover import, edit and safe disabled defaults.
 - Workspace sorting/search is shared in `src/workspace.ts`; persistent pins and
   canonical project selection live in Store. Drafts remain memory-only per
-  project/conversation; the main process confirms renderer close guards.
+  project/conversation; the renderer projects unfinished state to a native close
+  guard so canceling quit never shuts down the engine first.
 - Preserve official brand assets and existing workflows. No speculative PTY,
   cloud sync, account system or dependency upgrade is included.
 

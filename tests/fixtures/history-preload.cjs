@@ -24,6 +24,7 @@ const messages = [
 contextBridge.exposeInMainWorld('ciq', {
   async invoke(command) {
     if (command === 'state') return state
+    if (command === 'workspace.guard') return
     if (command === 'session.messages') return { data: messages, active: false, cursor: { next: null } }
     if (command === 'permission.list' || command === 'form.list') return { data: [] }
     throw new Error(`Unsupported history-test command: ${command}`)
