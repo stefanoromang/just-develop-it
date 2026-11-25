@@ -1,7 +1,12 @@
 const { app, BrowserWindow } = require('electron')
 const path = require('node:path')
 const fs = require('node:fs/promises')
+const { mkdtempSync, rmSync } = require('node:fs')
+const os = require('node:os')
 const assert = require('node:assert/strict')
+const userData = mkdtempSync(path.join(os.tmpdir(), 'ciq-workflow-ui-'))
+app.setPath('userData', userData)
+app.once('will-quit', () => rmSync(userData, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }))
 if (process.platform === 'linux') app.disableHardwareAcceleration()
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ show: true, width: 1440, height: 960,
