@@ -1,5 +1,53 @@
 # Validation
 
+## 0.8.0 — familiar MCP setup, protected credentials and scopes (November 26, 2026)
+
+- Compared the actual signed-in CollectivIQ connector form in an agent-owned
+  browser tab: name/URL, whole-workspace/personal scope, None/Bearer/OAuth,
+  optional OAuth fields, catalog and health controls. No live connector was added,
+  enabled, authorized, promoted, deleted or health-checked. Tab closed afterward.
+- Just Develop it implements analogous **desktop** controls. Catalog templates
+  are local; personal/project scopes do not grant organization access or sync to
+  SaaS. Separate authorize/token URL fields and resource overrides are explicitly
+  unsupported; the runtime uses discovery/metadata and loopback callback settings.
+- TypeScript/Vite build passes. Unit/engine/fixture coverage includes encrypted
+  MCP vault restore/remove, explicit session-only mode, corrupted-vault preservation,
+  credential/workspace rollback, endpoint-bound keep/re-enter behavior, redaction,
+  stable IDs, form validation and catalog/status UI helpers.
+- **77 unit/engine/fixture tests pass** locally, with separate desktop, workflow,
+  native IPC/UI and saved-history reopen checks. Native Bearer-form add/edit tests
+  preserve the stored secret without repopulating it in an input. Tests use inert
+  endpoints and local MCP fixtures; no real connector key or paid model call.
+- The actual 0.8.0 Apple Silicon package launched with sandbox/renderer ready,
+  zero models without a key and engine 2.2.6. A measured launch/verify/shutdown took
+  2,283 ms (one smoke run, not a benchmark). Packaged native IPC/UI checks also
+  passed against the shipped `app.asar`, including secret add/edit and cleanup.
+- The user-installed Mac app was backed up, updated to 0.8.0 and launched; an
+  isolated-data smoke run against the installed executable also passed. Existing
+  user data paths and credential vaults are unchanged by the installer operation.
+- Windows portable wrapper and app both pass `asInvoker`/no-elevation manifest
+  inspection, contain the x64 pinned engine and supplied logo, and identify as
+  0.8.0. All packaged frontend/native app files match the release source bytes.
+- Packaging excludes engines for other operating systems and the CLI shim's
+  duplicate executable; a packaging regression test preserves that allowlist.
+- A real pinned-engine remote MCP fixture verifies Bearer header delivery only
+  after explicit connection and scans generated app/engine files to confirm neither
+  the Bearer key nor custom OAuth secret is persisted as plaintext. No paid request.
+- Project-scoped MCP is disabled in other locations, including initial session
+  creation and after restart; fixture verifies project config cannot auto-start an
+  unapproved MCP. Automatic project `opencode.json(c)` discovery is disabled in this
+  app and documented as a behavior change, without modifying those project files.
+- Desktop tests cover key show/hide, linked/focused error summary, catalog search,
+  health/scope cards, retained drafts/history, OAuth form, JSON import, and save
+  controls reachable at 1440/768/390px. Native IPC/UI checks include Bearer add/edit
+  with existing secret kept, no secret returned, project rejection, disabled health
+  checks, MCP OAuth scoping and native quit/cancel behavior. Real remote OAuth is
+  not claimed; service availability, token scopes and callback registration vary.
+- GitHub workflow dispatch still returns HTTP 422: Actions disabled for this user.
+  Windows/Linux distribution stays an explicitly labeled cross-built prerelease,
+  not natively tested. Runtime npm audit reports zero findings; existing six
+  moderate build-tool findings and unsigned/not-notarized Mac limits remain.
+
 ## 0.7.0 — CollectivIQ Just Develop it (November 26, 2026)
 
 - User-facing title, package names, update asset matching and GitHub repository

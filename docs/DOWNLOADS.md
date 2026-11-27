@@ -27,7 +27,7 @@ Extract the downloaded archive into a directory you own:
 
 ```sh
 mkdir -p "$HOME/Applications/CollectivIQ-Just-Develop-it"
-tar -xzf "$HOME/Downloads/CollectivIQ-Just-Develop-it-0.7.0-linux-x64.tar.gz" \
+tar -xzf "$HOME/Downloads/CollectivIQ-Just-Develop-it-0.8.0-linux-x64.tar.gz" \
   -C "$HOME/Applications/CollectivIQ-Just-Develop-it"
 ```
 
@@ -61,15 +61,15 @@ Compare the SHA-256 hash with the checksum file attached to the same release:
 
 ```powershell
 # Windows PowerShell
-Get-FileHash .\CollectivIQ-Just-Develop-it-0.7.0-windows-x64-portable.exe -Algorithm SHA256
+Get-FileHash .\CollectivIQ-Just-Develop-it-0.8.0-windows-x64-portable.exe -Algorithm SHA256
 ```
 
 ```sh
 # Linux
-sha256sum CollectivIQ-Just-Develop-it-0.7.0-linux-x64.tar.gz
+sha256sum CollectivIQ-Just-Develop-it-0.8.0-linux-x64.tar.gz
 
 # macOS
-shasum -a 256 'CollectivIQ-Just-Develop-it-0.7.0-mac-arm64.zip'
+shasum -a 256 'CollectivIQ-Just-Develop-it-0.8.0-mac-arm64.zip'
 ```
 
 Use the actual name of your download if it differs from these examples.
@@ -86,7 +86,10 @@ Use the actual name of your download if it differs from these examples.
    a GitHub issue or send it in chat.
 4. Keep **Save API key securely for future launches** checked to restore keys
    automatically. Provider cards show saved/session-only/reconnect status.
-5. Add MCP servers, and approve tool execution when appropriate. The console uses
+5. Add MCP servers with the name/URL/scope/authentication form, or use the local
+   connector catalog. Bearer keys and OAuth client secrets have secure/session
+   storage controls. Save first, then explicitly Connect/Sign in. See the
+   [connector guide](MCP-CONNECTORS.md). Approve tool execution when appropriate. The console uses
    a single black appearance; older theme settings automatically migrate to black.
 
 Model access, costs, quotas and Best of the Best availability depend on your

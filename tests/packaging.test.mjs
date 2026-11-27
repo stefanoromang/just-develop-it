@@ -25,6 +25,15 @@ test('free app usage is explicit while required distribution notices remain bund
   assert.ok(build.files.includes('assets/licenses/**'))
 })
 
+test('packages exclude foreign operating-system engines and the duplicate CLI executable', async () => {
+  const { build } = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.ok(build.files.includes('!node_modules/@opencode/cli/bin/**'))
+  for (const [target, foreign] of [['mac', ['linux', 'windows']], ['win', ['darwin', 'linux']], ['linux', ['darwin', 'windows']]]) {
+    for (const pattern of build.files) assert.ok(build[target].files.includes(pattern), `${target} must retain the app allowlist`)
+    for (const os of foreign) assert.ok(build[target].files.includes(`!node_modules/@opencode/cli-${os}*/**`))
+  }
+})
+
 test('product rename keeps data and application identity while branding all downloads', async () => {
   const manifest = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'))
   assert.equal(manifest.productName, 'CollectivIQ Just Develop it')

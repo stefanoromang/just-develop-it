@@ -8,7 +8,7 @@ const commands = new Set([
   'session.create', 'session.select', 'session.messages', 'session.prompt',
   'session.interrupt', 'session.model', 'session.rename', 'session.archive',
   'mcp.list', 'mcp.add', 'mcp.toggle', 'mcp.remove', 'mcp.auth', 'mcp.authStatus', 'mcp.authComplete',
-  'mcp.preview', 'mcp.import', 'mcp.edit',
+  'mcp.preview', 'mcp.import', 'mcp.edit', 'mcp.check',
   'permission.list', 'permission.reply', 'form.list', 'form.reply', 'form.cancel',
   'external.open', 'engine.info',
   'engine.restart', 'diagnostics',

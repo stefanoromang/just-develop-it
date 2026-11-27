@@ -1,7 +1,12 @@
 export type Model = { id: string; providerID: string; name: string; provider: string; tools: boolean | null; context: number | null }
 export type Session = { id: string; title: string; model: string; created: number; archived?: boolean }
 export type Project = { id: string; name: string; directory: string; memory: string; memoryEnabled: boolean; sessions: Session[]; activeSessionID?: string; closed?: boolean; pinned?: boolean; opened?: number }
-export type Mcp = { name: string; config: { type: 'local' | 'remote'; url?: string; command?: string[]; disabled?: boolean; environment?: Record<string, string>; headers?: Record<string, string>; cwd?: string; oauth?: boolean; codemode?: boolean; timeout?: Record<string, number> } }
+export type Mcp = {
+  name: string; displayName?: string; description?: string; scope?: 'personal' | 'project'; projectID?: string
+  authentication?: 'none' | 'bearer' | 'oauth'; credentialStatus?: 'saved' | 'session' | 'missing' | 'unavailable'; hasCredential?: boolean
+  oauthClient?: { clientID?: string }; credentialKind?: 'bearer' | 'oauth'
+  config: { type: 'local' | 'remote'; url?: string; command?: string[]; disabled?: boolean; environment?: Record<string, string>; headers?: Record<string, string>; cwd?: string; oauth?: boolean | { client_id?: string; client_secret?: string; scope?: string; callback_port?: number; auth_server_metadata_url?: string; redirect_uri?: string }; codemode?: boolean; timeout?: Record<string, number> }
+}
 export type UpdateInfo = {
   currentVersion: string; lastCheck: number; intervalDays: number; skippedVersion: string; autoDownload: boolean
   downloading: boolean; progress: number; ready: boolean; installing: boolean; error: string

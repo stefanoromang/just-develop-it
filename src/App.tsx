@@ -11,6 +11,7 @@ import { ImportDialog } from './ImportDialog'
 import { coalescedRefresh } from './refresh'
 import { Diagnostics } from './Diagnostics'
 import { McpDialog } from './McpDialog'
+import { McpConnections } from './McpConnections'
 import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { draftKey, sortedProjects } from './workspace'
 import { errorMessage } from './errors'
@@ -19,7 +20,7 @@ import type { AgentForm, Mcp, McpStatus, Message, Model, Permission, Workspace }
 
 type Page = 'chat' | 'connections' | 'memory' | 'models' | 'settings'
 const emptyUpdate = {
-  currentVersion: '0.7.0', lastCheck: 0, intervalDays: 3.5, skippedVersion: '', autoDownload: true,
+  currentVersion: '0.8.0', lastCheck: 0, intervalDays: 3.5, skippedVersion: '', autoDownload: true,
   downloading: false, progress: 0, ready: false, installing: false, error: '', downloaded: null, latest: null,
 }
 const empty: Workspace = {
@@ -54,6 +55,7 @@ export default function App() {
   const [page, setPage] = useState<Page>('chat')
   const [onboarding, setOnboarding] = useState(false)
   const [mcpModal, setMcpModal] = useState(false)
+  const [mcpInitialTab, setMcpInitialTab] = useState<'remote' | 'catalog'>('remote')
   const [editingMcp, setEditingMcp] = useState<Mcp | undefined>()
   const [projectsOnly, setProjectsOnly] = useState(false)
   const [searchModal, setSearchModal] = useState(false)
@@ -82,6 +84,7 @@ export default function App() {
   const [terminalRun, setTerminalRun] = useState<{ id: string; projectID: string; projectName: string } | null>(null)
   const [oauth, setOauth] = useState<{ integrationID: string; attemptID: string; url: string; instructions: string; mode: string; paste?: boolean; projectID: string } | null>(null)
   const [oauthCode, setOauthCode] = useState('')
+  const [mcpRevision, setMcpRevision] = useState(0)
   const [importModal, setImportModal] = useState(false)
   const [modelPicker, setModelPicker] = useState(false)
   const [projectFilter, setProjectFilter] = useState('')
@@ -185,7 +188,7 @@ export default function App() {
   }, [messages, permissions, forms])
   useEffect(() => {
     setMcpStatuses([])
-    if (page !== 'connections' || !project || !isDesktop) return
+    if (page !== 'connections' || !project || !isDesktop || mcpModal || pending) return
     let disposed = false, loading = false
     const load = async () => {
       if (loading) return
@@ -197,7 +200,7 @@ export default function App() {
     void load()
     const timer = setInterval(() => { void load() }, 4000)
     return () => { disposed = true; clearInterval(timer) }
-  }, [page, project?.id, state.mcps])
+  }, [page, project?.id, state.mcps, mcpRevision, mcpModal, pending])
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setProjectsOnly(false); setSearchModal(value => !value) }
@@ -212,13 +215,17 @@ export default function App() {
   }, [run, callState])
   useEffect(() => {
     if (!oauth) return
+    let disposed = false, loading = false
     const timer = setInterval(() => {
+      if (loading) return
+      loading = true
       void bridge.invoke('mcp.authStatus', oauth).then(result => {
-        if (result.data?.status === 'complete') { setOauth(null); setNotice('MCP sign-in completed.'); setPage('connections') }
+        if (disposed) return
+        if (result.data?.status === 'complete') { setOauth(null); setOauthCode(''); setNotice('MCP sign-in completed. Checking connection…'); setMcpRevision(value => value + 1); setPage('connections') }
         else if (['failed', 'expired'].includes(result.data?.status)) { setError(result.data.message || 'The sign-in attempt expired. Start sign-in again.'); setOauth(null) }
-      }).catch(e => { setError(niceError(e)); setOauth(null) })
+      }).catch(e => { if (!disposed) { setError(niceError(e)); setOauth(null) } }).finally(() => { loading = false })
     }, 1800)
-    return () => clearInterval(timer)
+    return () => { disposed = true; clearInterval(timer) }
   }, [oauth])
   useEffect(() => {
     if (!terminalRun) return
@@ -296,7 +303,13 @@ export default function App() {
     })
   }
   const openSwitcher = (onlyProjects = false) => { setProjectsOnly(onlyProjects); setSearchModal(true) }
-  const addMcp = () => { setEditingMcp(undefined); setMcpModal(true) }
+  const addMcp = (catalog = false) => { setEditingMcp(undefined); setMcpInitialTab(catalog ? 'catalog' : 'remote'); setMcpModal(true) }
+  const authenticateMcp = (status: McpStatus) => void run(async () => {
+    if (!project || !status.integrationID) return
+    const result = await bridge.invoke('mcp.auth', { projectID: project.id, integrationID: status.integrationID })
+    setOauthCode('')
+    setOauth({ ...result.data, integrationID: status.integrationID, projectID: project.id })
+  })
   const chooseModel = () => { setModelSearch(''); if (canChat) setModelPicker(true); else if (hasProvider) setPage('models'); else setOnboarding(true) }
 
   return <div className={`app ${!sidebar ? 'sidebar-hidden' : ''} ${isDesktop && modifier === '⌘' ? 'native-mac' : ''}`}>
@@ -354,12 +367,19 @@ export default function App() {
         {!messages.length && <div className="prompt-suggestions"><button onClick={() => promptStarter('Explore this codebase. Explain the architecture and how to run it. Do not change files.')}><Code size={15} />Explore this project</button><button onClick={() => promptStarter('Help me plan a new feature for this project. Ask what I want to build before changing files.')}><Sparkle size={15} />Plan something new</button><button onClick={() => promptStarter('Review the current project changes for bugs, security issues and missing tests. Explain findings before editing.')}><GitBranch size={15} />Review changes</button></div>}
         </div>
       </> : <div className="page-scroll"><div className="settings-page"><div className="page-heading"><div className="eyebrow">YOUR WORKSPACE</div><h1>{titles[page]}</h1><p>{page === 'connections' ? 'Connect the tools you need. Stay in control of what runs.' : page === 'memory' ? 'Project notes you can read, edit and choose to share.' : page === 'models' ? 'One CollectivIQ key. The models your account can access.' : 'Make this space feel like yours.'}</p></div>
-        {page === 'connections' && <><div className="section-toolbar"><span>{state.mcps.length} configured server{state.mcps.length === 1 ? '' : 's'}</span><Button primary onClick={addMcp}><Plus size={16} />Add MCP server</Button></div><div className="info-strip"><ShieldCheck size={18} /><span>New servers start disconnected. Paste JSON from Claude, Cursor or OpenCode, or add a URL or command. Review before connecting.</span></div>
-          {!state.mcps.length ? <div className="empty-panel"><PlugsConnected size={42} weight="light" /><h2>A connection makes it possible.</h2><p>Add an MCP server to bring documentation, files, and services into your workflow.</p><Button onClick={addMcp}><Plus size={16} />Add your first server</Button></div> : <div className="list-panel">{state.mcps.map(mcp => {
-            const status = mcpStatuses.find(s => s.name === mcp.name)
-            const label = !project ? 'Open a project to check status' : status?.status.status || (mcp.config.disabled ? 'disconnected' : 'checking')
-            return <div className="connection-row" key={mcp.name}><div className="connection-icon"><PlugsConnected size={23} /></div><div className="connection-info"><strong>{mcp.name}<span className="tag">{mcp.config.type.toUpperCase()}</span></strong><code>{mcp.config.url || mcp.config.command?.join(' ')}</code><span className="connection-status"><span className={`status-dot ${label === 'connected' ? 'good' : ''}`} />{label.replaceAll('_', ' ')}{status?.status.error && ` · ${status.status.error}`}</span></div><div className="connection-actions">{label === 'needs_auth' && status?.integrationID && <Button disabled={pending} onClick={() => void run(async () => { const result = await bridge.invoke('mcp.auth', { projectID: project?.id, integrationID: status.integrationID }); setOauth({ ...result.data, integrationID: status.integrationID!, projectID: project!.id }) })}><Key size={14} />Sign in</Button>}<Button disabled={!project || pending} onClick={() => void run(() => callState('mcp.toggle', { projectID: project?.id, name: mcp.name, enabled: mcp.config.disabled !== false }))}>{mcp.config.disabled !== false ? 'Connect' : 'Disconnect'}</Button><button className="icon-button" aria-label={`Edit ${mcp.name}`} disabled={pending} onClick={() => { setEditingMcp(mcp); setMcpModal(true) }}><PencilSimple size={17} /></button><button className="icon-button" aria-label={`Remove ${mcp.name}`} disabled={pending} onClick={() => { if (window.confirm(`Remove ${mcp.name}? This disconnects it. Its server files are not deleted.`)) void run(() => callState('mcp.remove', { name: mcp.name })) }}><Trash size={17} /></button></div></div>
-          })}</div>}<div className="quiet-note"><PlugsConnected size={16} />OAuth when available; environment-backed headers otherwise. No literal secrets in saved MCP fields.<button onClick={() => void bridge.invoke('external.open', { url: 'https://modelcontextprotocol.io/introduction' })}>About MCP<ArrowSquareOut size={13} /></button></div></>}
+        {page === 'connections' && <McpConnections servers={state.mcps} statuses={mcpStatuses} projects={state.projects} project={project} pending={pending} add={addMcp} chooseProject={() => openSwitcher(true)} edit={server => { setEditingMcp(server); setMcpModal(true) }} connect={(server, enabled) => void run(async () => {
+          await callState('mcp.toggle', { projectID: project?.id, name: server.name, enabled })
+          if (enabled && project) {
+            const result = await bridge.invoke('mcp.list', { projectID: project.id })
+            setMcpStatuses(result.data || [])
+            const current: McpStatus | undefined = result.data?.find((item: McpStatus) => item.name === server.name)
+            setNotice(current?.status.status === 'connected' ? `${server.displayName || server.name} connected.` : current?.status.status === 'needs_auth' ? 'Connector added. Choose Sign in to authorize your account.' : 'Connection requested. Check the connector status for the result.')
+          }
+        })} recheck={server => void run(async () => {
+          const result = await bridge.invoke('mcp.check', { name: server.name, projectID: project?.id })
+          if (result.data?.name) setMcpStatuses(previous => [...previous.filter(item => item.name !== server.name), result.data])
+          setNotice(result.data?.status.status === 'connected' ? `${server.displayName || server.name} is connected.` : 'Health check finished. Review the connector’s current status.')
+        })} signIn={authenticateMcp} remove={server => { if (window.confirm(`Remove ${server.displayName || server.name}? This disconnects it and removes its saved credential. The local engine may restart, stopping running work. Server files and project data are not deleted.`)) void run(() => callState('mcp.remove', { name: server.name })) }} />}
         {page === 'memory' && (!project ? <div className="empty-panel"><Brain size={44} weight="light" /><h2>Every project gets its own context.</h2><p>Open a project to save decisions, coding conventions, and useful notes.</p><Button primary onClick={openProject}><FolderOpen size={17} />Open a project</Button></div> : <><div className="memory-project"><div className="connection-icon"><Folder size={23} /></div><div><strong>{project.name}</strong><code>{project.directory}</code></div><label className="toggle-label"><input type="checkbox" checked={memoryEnabled} onChange={event => setMemoryEnabled(event.target.checked)} /><span>Include in prompts</span></label></div><label className="field memory-field"><span>Project notes</span><textarea value={memory} maxLength={16_000} onChange={event => setMemory(event.target.value)} placeholder={'What should CIQ remember about this project?\n\nArchitecture decisions, preferred tools, coding conventions, or the next thing to work on.'} /><small>{memory.length.toLocaleString()} / 16,000 characters · Saved locally, separate from your repository</small></label><div className="button-row"><Button primary disabled={pending} onClick={() => void run(async () => { await callState('memory.save', { projectID: project.id, memory, enabled: memoryEnabled }); setNotice('Project notes saved.') })}><Check size={16} />Save project notes</Button></div><div className="info-strip"><Brain size={19} /><span>These are explicit notes you control—not hidden automatic memory. When enabled, they are sent to your selected model with each new prompt for this project. Conversation history is stored by the local engine.</span></div></>)}
         {page === 'models' && <><div className="model-summary"><div><span className={`status-dot ${canChat ? 'good' : ''}`} /><strong>Your API-connected models</strong><span className="tag">{state.models.length} MODELS</span></div><Button disabled={pending || !hasProvider} onClick={() => void run(async () => { await callState('models.refresh'); setNotice('Models refreshed. Existing conversations keep their selected model.') })}><ArrowClockwise size={16} />Refresh models</Button></div>
           <div className="provider-cards"><div className={`provider-card collectiviq-provider ${state.connected ? 'active' : ''}`}><div className="provider-card-head"><Mark /><div><strong>CollectivIQ</strong><span>{state.connected ? (state.credentialStatus === 'saved' ? 'Key saved securely' : 'Session-only key') : 'One gateway. Your account’s models.'}</span></div><span className="tag">{state.connected ? 'CONNECTED' : 'START HERE'}</span></div><p>Connect your Developer / Gateway API key. We load only the models your account exposes.</p><div className="button-row"><Button primary={!state.connected} onClick={() => setOnboarding(true)}>{state.connected ? 'Replace key' : 'Connect CollectivIQ'}</Button>{state.connected && <Button disabled={pending} onClick={() => void run(() => callState('key.disconnect'))}>Disconnect</Button>}</div></div>
@@ -385,7 +405,7 @@ export default function App() {
     {onboarding && <KeyOnboarding state={state} close={() => setOnboarding(false)} connect={async payload => { await callState('key.connect', payload); setOnboarding(false); setNotice('CollectivIQ connected. Choose a model below.'); setPage('models') }} />}
     {modelPicker && <Modal title="Choose a model" close={() => setModelPicker(false)}><p className="modal-description">{session ? 'Change the model for this conversation. Your messages stay here.' : 'Set the default model for new conversations.'}</p><label className="model-search"><MagnifyingGlass size={18} /><input autoFocus aria-label="Search available models" placeholder="Search your CollectivIQ models…" value={modelSearch} onChange={event => setModelSearch(event.target.value)} /></label><div className="quick-models">{visibleModels.map(item => <button key={modelKey(item)} disabled={pending || isBusy} aria-pressed={currentModel === modelKey(item)} onClick={() => void selectModel(modelKey(item))}><Cube size={19} /><span><strong>{item.name}</strong><small>CollectivIQ · {item.tools === false ? 'Chat only' : item.tools ? 'Coding tools' : 'Tools not declared'}</small></span>{currentModel === modelKey(item) && <CheckCircle size={20} weight="fill" />}</button>)}{!visibleModels.length && <p className="muted">No matching models. Refresh your catalog in CollectivIQ models.</p>}</div><Button onClick={() => { setModelPicker(false); choosePage('models') }}>Manage CollectivIQ connection</Button></Modal>}
     {importModal && <ImportDialog close={() => setImportModal(false)} update={setState} />}
-    {mcpModal && <McpDialog server={editingMcp} close={() => setMcpModal(false)} save={async (command, payload) => { await callState(command, payload); setMcpModal(false); setNotice('MCP configuration saved, disconnected. Review it, then connect when ready.') }} />}
+    {mcpModal && <McpDialog server={editingMcp} initialTab={mcpInitialTab} projects={state.projects} project={project} secureStorage={state.secureStorage} close={() => setMcpModal(false)} save={async (command, payload) => { await callState(command, payload); setMcpModal(false); setNotice('Connector saved, disconnected. Choose Connect when you are ready.'); setMcpRevision(value => value + 1) }} />}
     {searchModal && <WorkspaceSwitcher projects={state.projects} projectsOnly={projectsOnly} close={() => setSearchModal(false)} choose={(projectID, sessionID) => void switchProject(projectID, sessionID)} open={() => { setSearchModal(false); openProject() }} />}
     {rename && <Modal title="Rename conversation" close={() => setRename(false)}><form onSubmit={event => { event.preventDefault(); void run(async () => { await callState('session.rename', { projectID: project?.id, sessionID: session?.id, title: renameTitle }); setRename(false) }) }}><label className="field"><span>Conversation name</span><input autoFocus required maxLength={140} value={renameTitle} onChange={event => setRenameTitle(event.target.value)} /></label><Button primary type="submit">Save name</Button></form></Modal>}
     {oauth && <Modal title="Sign in to your MCP server" close={() => setOauth(null)}><p className="muted">{oauth.instructions}</p><Button primary onClick={() => void bridge.invoke('external.open', { url: oauth.url })}><ArrowSquareOut size={16} />Open sign-in page</Button><p className="quiet-note">Waiting for authorization. This app does not ask for your server password.</p>{(oauth.mode === 'code' || oauth.paste) && <form onSubmit={event => { event.preventDefault(); void run(() => bridge.invoke('mcp.authComplete', { ...oauth, code: oauthCode })) }}><label className="field"><span>Authorization code or callback URL</span><input required value={oauthCode} onChange={event => setOauthCode(event.target.value)} /></label><Button type="submit">Complete sign-in</Button></form>}</Modal>}

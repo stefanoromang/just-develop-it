@@ -1,0 +1,37 @@
+import { useMemo, useState } from 'react'
+import { ArrowClockwise, ArrowRight, CheckCircle, Folder, Globe, Key, MagnifyingGlass, PencilSimple, PlugsConnected, Plus, ShieldCheck, TerminalWindow, Trash } from '@phosphor-icons/react'
+import { connectionState, connectorAuth } from './mcp-ui'
+import type { Mcp, McpStatus, Project } from './types'
+
+type Props = { servers: Mcp[]; statuses: McpStatus[]; projects: Project[]; project?: Project; pending: boolean; add: (catalog?: boolean) => void; edit: (server: Mcp) => void; connect: (server: Mcp, enabled: boolean) => void; remove: (server: Mcp) => void; signIn: (status: McpStatus) => void; recheck: (server: Mcp) => void; chooseProject: () => void }
+
+export function McpConnections({ servers, statuses, projects, project, pending, add, edit, connect, remove, signIn, recheck, chooseProject }: Props) {
+  const [query, setQuery] = useState('')
+  const [scopeFilter, setScopeFilter] = useState('all')
+  const filtered = useMemo(() => servers.filter(server => `${server.name} ${server.displayName || ''} ${server.description || ''} ${server.config.url || ''}`.toLowerCase().includes(query.toLowerCase()) && (scopeFilter === 'all' || scopeFilter === 'personal' && server.scope !== 'project' || scopeFilter === 'project' && server.projectID === project?.id)), [servers, query, scopeFilter, project?.id])
+  const connectedCount = statuses.filter(status => status.status.status === 'connected').length
+  return <>
+    <div className="connector-intro"><div className="connector-intro-icon"><PlugsConnected size={26} /></div><div><h2>Good tools. Less friction.</h2><p>Add a server address, choose authentication, and connect. Model access stays with CollectivIQ; connectors bring the tools.</p></div></div>
+    <div className="section-toolbar mcp-page-toolbar"><span>{servers.length} configured · {connectedCount} connected{project ? ` in ${project.name}` : ''}</span><div><button className="button" onClick={() => add(true)}><Globe size={15} />Browse catalog</button><button className="button primary" onClick={() => add(false)}><Plus size={15} />Add MCP server</button></div></div>
+    {!project && <div className="mcp-project-prompt"><Folder size={19} /><span>You can save connectors now. Choose a project to connect, sign in, and check live status.</span><button className="button" onClick={chooseProject}>Choose project<ArrowRight size={14} /></button></div>}
+    {servers.length > 0 && <div className="mcp-filter-row"><label className="model-search"><MagnifyingGlass size={17} /><input aria-label="Search connectors" value={query} onChange={event => setQuery(event.target.value)} placeholder="Search your connectors…" /></label><select aria-label="Filter connectors by scope" value={scopeFilter} onChange={event => setScopeFilter(event.target.value)}><option value="all">All connectors</option><option value="personal">This computer</option><option value="project" disabled={!project}>This project</option></select></div>}
+    {!servers.length ? <div className="empty-panel mcp-empty"><PlugsConnected size={43} weight="light" /><h2>A connector opens the door.</h2><p>Bring documentation, repositories and your own services into the conversation. Start with a template or paste a server URL.</p><div className="button-row"><button className="button" onClick={() => add(true)}>Explore connectors</button><button className="button primary" onClick={() => add(false)}><Plus size={15} />Add your first server</button></div></div> : <div className="connector-list">{filtered.map(server => {
+      const status = statuses.find(item => item.name === server.name)
+      const outside = server.scope === 'project' && server.projectID !== project?.id
+      const disabled = server.config.disabled !== false
+      const current = connectionState(outside ? 'out_of_scope' : !project ? undefined : status?.status.status || (disabled ? 'disabled' : 'checking'))
+      const authentication = connectorAuth(server)
+      const assigned = projects.find(item => item.id === server.projectID)
+      const failure = status?.status.error || (current.kind === 'warning' ? status?.status.message : '')
+      const needsKey = ['missing', 'unavailable'].includes(server.credentialStatus || '') && authentication === 'bearer'
+      return <article className="connector-card" key={server.name}>
+        <div className="connector-card-top"><div className="connection-icon">{server.config.type === 'local' ? <TerminalWindow size={22} /> : <Globe size={22} />}</div><div className="connector-card-heading"><h3>{server.displayName || server.name}</h3><p>{server.description || (server.config.type === 'remote' ? 'Remote MCP connector' : 'Local MCP process')}</p></div><span className={`connector-state ${current.kind}`}><span className={`status-dot ${current.kind === 'good' ? 'good' : ''}`} />{current.label}</span></div>
+        <code className="connector-endpoint">{server.config.url || server.config.command?.join(' ')}</code>
+        <div className="connector-meta"><span>{server.scope === 'project' ? <Folder size={13} /> : <ShieldCheck size={13} />}{server.scope === 'project' ? assigned?.name || 'Assigned project' : 'Personal · this computer'}</span><span><Key size={13} />{authentication === 'bearer' ? 'Bearer API key' : authentication === 'oauth' ? 'OAuth browser sign-in' : 'No authentication'}</span>{server.credentialStatus && !['missing', 'unavailable'].includes(server.credentialStatus) && <span>{server.credentialStatus === 'saved' ? 'Credential saved securely' : server.credentialStatus === 'session' ? 'Session-only credential' : ''}</span>}</div>
+        {(failure || needsKey) && !outside && <div className="connector-problem" role="status"><strong>{needsKey ? 'Reconnect the connector key' : current.label}</strong><p>{needsKey ? 'The credential is missing or could not be unlocked. Edit this connector to provide it again.' : failure}</p><small>{current.hint}</small></div>}
+        <div className="connector-card-actions"><span className="connector-internal-id">{server.name}</span><div>{status?.status.status === 'needs_auth' && status.integrationID && !outside && <button className="button primary" disabled={pending || !project} onClick={() => signIn(status)}><Key size={14} />Sign in</button>}<button className="button" disabled={pending || !project || outside} onClick={() => needsKey ? edit(server) : connect(server, disabled)}>{needsKey ? 'Add credential' : disabled ? 'Connect' : 'Disconnect'}</button>{!disabled && <button className="icon-button" aria-label={`Re-check ${server.displayName || server.name}`} title="Re-check connection health" disabled={pending || !project || outside} onClick={() => recheck(server)}><ArrowClockwise size={17} /></button>}<button className="icon-button" aria-label={`Edit ${server.name}`} title="Edit connector" disabled={pending} onClick={() => edit(server)}><PencilSimple size={17} /></button><button className="icon-button" aria-label={`Remove ${server.name}`} title="Remove connector" disabled={pending} onClick={() => remove(server)}><Trash size={17} /></button></div></div>
+      </article>
+    })}{!filtered.length && <p className="muted search-empty">No matching connectors. Try a different search or scope.</p>}</div>}
+    <div className="mcp-boundary"><CheckCircle size={17} /><span>New and edited connectors start disconnected. Connecting may send data to that service or run a local command. Tool actions still ask for permission. Local scopes do not share connectors with your CollectivIQ organization.</span></div>
+  </>
+}

@@ -26,6 +26,14 @@ before disclosing exploit details. Do not use a public issue to share secrets.
   protections to install it.
 - Run local MCP commands only after reviewing the executable, arguments and
   package provenance.
+- MCP Bearer tokens and custom OAuth client secrets use a separate encrypted
+  credential vault, or session memory when chosen. Config contains environment
+  references; saved secrets are not returned to the renderer. Corrupt vault files
+  are not silently reset. Finish running work before saving changed credentials,
+  because refreshing the owned engine environment can require a restart.
+- Personal/project connector scopes are local, not organization sharing. Project
+  scope disables the connector in other local directories; it is not a process
+  filesystem sandbox and cannot contain a malicious tool running as your OS user.
 - Import discovery reads local folder metadata and read-only SQLite snapshots.
   It does not copy external app credentials or transcripts into CIQ projects.
   Imported project configuration is discovered when the engine opens that folder.

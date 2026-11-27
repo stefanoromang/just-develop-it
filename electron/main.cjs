@@ -8,8 +8,8 @@ const {
 const { validateTheme } = require('./appearance.cjs')
 const { Engine } = require('./engine.cjs')
 const { discoverInWorker } = require('./imports.cjs')
-const { singleFlight } = require('./tasks.cjs')
-const { parseMcpImport, addMcps } = require('./mcp.cjs')
+const { singleFlight, serialTask } = require('./tasks.cjs')
+const { parseMcpImport, addMcps, inScope } = require('./mcp.cjs')
 const {
   CHECK_INTERVAL, isUpdateCheckDue, checkForUpdate, downloadUpdate, installUpdate, macBundlePath, verifyDownloaded,
 } = require('./updates.cjs')
@@ -35,9 +35,7 @@ function broadcast(event) {
     event = { type: event.type, data: { sessionID: event.data?.sessionID } }
   }
   if (window && !window.isDestroyed()) {
-    let serialized = JSON.stringify(event)
-    if (store?.key) serialized = serialized.replaceAll(JSON.stringify(store.key).slice(1, -1), '[redacted]')
-    window.webContents.send('ciq:event', JSON.parse(serialized))
+    window.webContents.send('ciq:event', store ? store.redact(event) : event)
   }
 }
 function text(value, limit = 100_000) {
@@ -58,11 +56,20 @@ async function requireModelCredential(model) {
 async function requireMcpIntegration(project, integrationID) {
   text(integrationID, 300)
   const servers = await engine.request('GET', '/api/mcp', undefined, project.directory)
-  if (!servers.data.some(server => server.integrationID === integrationID)) throw new Error('Choose an MCP server that requires sign-in.')
+  const status = servers.data.find(server => server.integrationID === integrationID)
+  const saved = status && store.state.mcps.find(server => server.name === status.name)
+  if (!saved || saved.config.disabled || !inScope(saved, project.id)) throw new Error('Choose an enabled MCP server in this project that requires sign-in.')
 }
 async function emitState() {
   syncUpdateRuntime()
   broadcast({ type: 'ciq.state', data: await store.publicState() })
+}
+async function syncMcpConfig() {
+  try { await engine.config(); await engine.syncMcps() }
+  catch (error) {
+    await engine.stop()
+    throw new Error(`MCP settings were saved, but the engine could not apply them and was stopped to prevent stale connections. ${error.message}`)
+  }
 }
 function updatePublic() {
   return { ...store.state.updates, ...updateRuntime, currentVersion: app.getVersion(), intervalDays: CHECK_INTERVAL / 86_400_000 }
@@ -182,8 +189,10 @@ async function installPendingUpdate() {
   }
 }
 
-async function action(command, p = {}) {
+const mutateMcp = serialTask((command, payload) => action(command, payload, true))
+async function action(command, p = {}, serialized = false) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) throw new Error('Invalid action payload.')
+  if (!serialized && /^mcp\.(add|edit|remove|import|toggle)$/.test(command)) return mutateMcp(command, p)
   if (command === 'state') return store.publicState()
   if (command === 'workspace.guard') { unfinishedWork = p.dirty === true; return }
   if (command === 'engine.info') return engine.request('GET', '/api/info')
@@ -319,33 +328,36 @@ async function action(command, p = {}) {
   }
   if (command === 'mcp.add') {
     const mcp = validateMcp(p)
-    store.state.mcps = addMcps(store.state.mcps, [mcp])
-    await store.save(); await engine.config(); return store.publicState()
+    await store.saveMcp(mcp, p)
+    if (mcp.credentialKind || mcp.oauthClient) await engine.stop()
+    await syncMcpConfig(); return store.publicState()
   }
   if (command === 'mcp.preview') return parseMcpImport(text(p.source, 256_000))
   if (command === 'mcp.import') {
-    store.state.mcps = addMcps(store.state.mcps, parseMcpImport(text(p.source, 256_000)))
-    await store.save(); await engine.config(); return store.publicState()
+    const previous = store.state.mcps
+    store.state.mcps = addMcps(previous, parseMcpImport(text(p.source, 256_000)))
+    try { await store.save() } catch (error) { store.state.mcps = previous; throw error }
+    await syncMcpConfig(); return store.publicState()
   }
   if (command === 'mcp.edit') {
     const index = store.state.mcps.findIndex(m => m.name === p.name)
     if (index < 0) throw new Error('Server not found.')
     const mcp = validateMcp(p)
-    store.state.mcps[index] = mcp
-    await store.save(); await engine.config()
-    // Clear location-scoped runtime overrides too; editing always disconnects.
-    if (engine.url) for (const project of store.state.projects) {
-      await engine.request('PUT', `/api/experimental/mcp/${encodeURIComponent(mcp.name)}`, { config: mcp.config }, project.directory)
-    }
+    const credentialChanged = mcp.credentialKind || store.state.mcps[index].credentialKind || mcp.oauthClient || store.state.mcps[index].oauthClient
+    await store.saveMcp(mcp, p, index)
+    if (credentialChanged) await engine.stop()
+    await syncMcpConfig()
     return store.publicState()
   }
   if (command === 'mcp.remove') {
-    if (!store.state.mcps.some(m => m.name === p.name)) throw new Error('Server not found.')
-    store.state.mcps = store.state.mcps.filter(m => m.name !== p.name)
-    await store.save(); await engine.config()
-    for (const project of store.state.projects) {
-      if (engine.url) await engine.request('DELETE', `/api/experimental/mcp/${encodeURIComponent(p.name)}`, undefined, project.directory).catch(() => {})
-    }
+    const server = store.state.mcps.find(item => item.name === p.name)
+    if (!server) throw new Error('Server not found.')
+    const injected = server.credentialKind || server.oauthClient
+    // Secrets inherited by an engine process cannot be removed from its env.
+    if (injected) await engine.stop()
+    else await engine.removeMcp(server.name)
+    await store.removeMcp(p.name)
+    await syncMcpConfig()
     return store.publicState()
   }
   const project = store.project(p.projectID || store.state.activeProjectID)
@@ -363,13 +375,32 @@ async function action(command, p = {}) {
       model: { providerID: selected.providerID, id: selected.id },
       location: { directory: project.directory },
       permissions: [{ action: '*', resource: '*', effect: 'ask' }],
-    })
+    }, project.directory)
     const session = response.data
     project.sessions.unshift({ id: session.id, title: session.title || 'New conversation', model: modelKey(selected), created: Date.now() })
     project.activeSessionID = session.id
     await store.save(); return store.publicState()
   }
-  if (command === 'mcp.list') return engine.request('GET', '/api/mcp', undefined, project.directory)
+  if (command === 'mcp.list') {
+    const response = await engine.request('GET', '/api/mcp', undefined, project.directory)
+    for (const status of response.data) {
+      const saved = store.state.mcps.find(server => server.name === status.name)
+      if (saved?.credentialKind && !saved.config.disabled && inScope(saved, project.id)) {
+        try { await store.requireMcpCredential(saved) }
+        catch (error) { status.status = { status: 'failed', error: error.message } }
+      }
+    }
+    return response
+  }
+  if (command === 'mcp.check') {
+    const mcp = store.state.mcps.find(server => server.name === p.name)
+    if (!mcp) throw new Error('Server not found.')
+    if (!inScope(mcp, project.id)) throw new Error('This MCP connection is available only in its associated project.')
+    if (!mcp.config.disabled) await store.requireMcpCredential(mcp)
+    const status = await engine.mcpStatus(mcp.name, project.directory)
+    if (!status) throw new Error(`The engine did not return status for ${mcp.displayName || mcp.name}.`)
+    return { data: status }
+  }
   if (command === 'shell.run') {
     const commandText = text(p.command, 8192).trim()
     if (!commandText) throw new Error('Enter a command first.')
@@ -387,9 +418,15 @@ async function action(command, p = {}) {
   if (command === 'mcp.toggle') {
     const mcp = store.state.mcps.find(m => m.name === p.name)
     if (!mcp) throw new Error('Server not found.')
+    if (p.enabled === true) {
+      if (!inScope(mcp, project.id)) throw new Error('This MCP connection is available only in its associated project.')
+      await store.requireMcpCredential(mcp)
+    }
+    const previous = mcp.config.disabled
     mcp.config.disabled = p.enabled !== true
-    await store.save(); await engine.config()
-    await engine.request('PUT', `/api/experimental/mcp/${encodeURIComponent(mcp.name)}`, { config: mcp.config }, project.directory)
+    try { await store.save() } catch (error) { mcp.config.disabled = previous; throw error }
+    await syncMcpConfig()
+    await engine.mcpStatus(mcp.name, project.directory, p.enabled === true ? Math.min(mcp.config.timeout?.startup || 30_000, 45_000) : 0)
     return store.publicState()
   }
   if (command === 'mcp.auth') {
@@ -424,7 +461,7 @@ async function action(command, p = {}) {
     await requireModelCredential(selected)
     const message = text(p.text).trim()
     if (!message) throw new Error('Write a prompt first.')
-    const result = await engine.request('POST', `${route}/prompt`, { text: memoryPrompt(project, message), metadata: { ciqDisplayText: message } })
+    const result = await engine.request('POST', `${route}/prompt`, { text: memoryPrompt(project, message), metadata: { ciqDisplayText: message } }, project.directory)
     if (saved && saved.title === 'New conversation') {
       // Prompt acceptance must not be reported as a failure if cosmetic title
       // saving fails afterward: retrying would send the same prompt twice.
@@ -446,7 +483,7 @@ async function action(command, p = {}) {
     const selected = findModel(store.state.models, p.model)
     if (!selected) throw new Error('That model is no longer available. Refresh and choose another.')
     await requireModelCredential(selected)
-    await engine.request('POST', `${route}/model`, { model: { providerID: selected.providerID, id: selected.id } })
+    await engine.request('POST', `${route}/model`, { model: { providerID: selected.providerID, id: selected.id } }, project.directory)
     const saved = currentSession(project, p.sessionID)
     if (saved) saved.model = modelKey(selected)
     await store.save(); return store.publicState()
@@ -526,7 +563,8 @@ else {
     ipcMain.handle('ciq:action', async (event, command, payload) => {
       if (shuttingDown) throw new Error('CIQ is shutting down.')
       if (!window || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame) throw new Error('Unauthorized sender.')
-      return action(command, payload)
+      try { return store.redact(await action(command, payload)) }
+      catch (error) { throw new Error(store.redact(error.message || 'The action failed.')) }
     })
     Menu.setApplicationMenu(Menu.buildFromTemplate([
       { label: 'CollectivIQ Just Develop it', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'quit' }] },

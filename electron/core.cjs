@@ -1,7 +1,8 @@
 const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
-const { validateMcp } = require('./mcp.cjs')
+const { validateMcp, mcpEnv } = require('./mcp.cjs')
+const { McpVault } = require('./mcp-vault.cjs')
 
 const GATEWAY = 'https://api.prod.collectiviq.ai/v1'
 const intervals = { daily: 86_400_000, weekly: 604_800_000, manual: Infinity }
@@ -89,7 +90,8 @@ function engineConfig(state, authorizedProviders = []) {
       { action: 'provider.use', resource: '*', effect: 'deny' },
       ...(allowed ? [{ action: 'provider.use', resource: 'collectiviq', effect: 'allow' }] : []),
     ],
-    mcp: { servers: Object.fromEntries((state.mcps || []).map(m => [m.name, m.config])) },
+    // Scope-safe runtime overrides enable servers only after location resolution.
+    mcp: { servers: Object.fromEntries((state.mcps || []).map(m => [m.name, { ...m.config, disabled: true }])) },
     // CIQ ships no implicit external instructions or user-global MCP servers.
     compaction: { auto: true },
   }
@@ -150,6 +152,8 @@ class Store {
     this.file = path.join(directory, 'workspace.json')
     this.vault = path.join(directory, 'gateway-key.bin')
     this.key = null
+    this.mcpVault = new McpVault(path.join(directory, 'mcp-credentials.bin'), secureStorage, () => this.canEncrypt())
+    this.redactions = new Set()
     this.queue = Promise.resolve()
     this.runtime = { version: '', update: {} }
     this.state = {
@@ -210,6 +214,73 @@ class Store {
     if (!model || (model.providerID || 'collectiviq') !== 'collectiviq') throw new Error('Only CollectivIQ models are available. Choose a model using your CollectivIQ API key.')
     if (!await this.getKey()) throw new Error('Connect your CollectivIQ Developer API key in CollectivIQ models.')
   }
+  async saveMcp(server, input, index = -1) {
+    this.redact(null)
+    const previous = this.state.mcps
+    if (index >= 0 && input.keepCredential === true && previous[index].config.url !== server.config.url) throw new Error('The server URL changed. Re-enter the connector credential to authorize sending it to the new endpoint.')
+    const next = [...previous]
+    if (server.scope === 'project') this.project(server.projectID)
+    if (index < 0) {
+      if (next.some(item => item.name === server.name)) throw new Error(`A server already uses the name ${server.name}.`)
+      next.push(server)
+    } else next[index] = server
+    const commit = async () => {
+      this.state.mcps = next
+      try { await this.save() } catch (error) { this.state.mcps = previous; throw error }
+    }
+    if (server.credentialKind) {
+      const supplied = server.credentialKind === 'bearer' ? input.apiKey : input.oauthClient?.clientSecret
+      let record
+      if (supplied !== undefined && supplied !== '') {
+        if (typeof supplied !== 'string' || supplied.length > 8192 || /[\x00-\x20\x7f]/.test(supplied)) throw new Error('Enter a valid credential without whitespace (up to 8192 characters).')
+        record = { [server.credentialKind === 'bearer' ? 'apiKey' : 'clientSecret']: supplied }
+      } else if (input.keepCredential === true && index >= 0 && previous[index].credentialKind === server.credentialKind) record = await this.mcpCredential(previous[index])
+      if (!record) throw new Error('Enter the connector credential, or keep its existing unlocked credential.')
+      const remember = supplied ? input.remember === true : await this.mcpVault.status(server.name) === 'saved'
+      server.credentialStorage = remember ? 'saved' : 'session'
+      await this.mcpVault.update(server.name, record, remember, commit)
+    } else if (index >= 0 && previous[index].credentialKind) await this.mcpVault.update(server.name, null, false, commit)
+    else await commit()
+  }
+  async removeMcp(name) {
+    this.redact(null)
+    const previous = this.state.mcps
+    const server = previous.find(item => item.name === name)
+    if (!server) throw new Error('Server not found.')
+    const commit = async () => {
+      this.state.mcps = previous.filter(item => item.name !== name)
+      try { await this.save() } catch (error) { this.state.mcps = previous; throw error }
+    }
+    if (server.credentialKind) await this.mcpVault.update(name, null, false, commit)
+    else await commit()
+  }
+  async mcpEnvironment() {
+    const environment = {}
+    for (const server of this.state.mcps) {
+      if (server.oauthClient?.clientID) environment[mcpEnv(server.name, 'CLIENT_ID')] = server.oauthClient.clientID
+      if (!server.credentialKind) continue
+      const record = await this.mcpCredential(server).catch(() => null)
+      if (record?.apiKey) environment[mcpEnv(server.name, 'API_KEY')] = record.apiKey
+      if (record?.clientSecret) environment[mcpEnv(server.name, 'CLIENT_SECRET')] = record.clientSecret
+    }
+    return environment
+  }
+  async mcpCredential(server) {
+    if (server.credentialStorage === 'session' && !this.mcpVault.session.has(server.name)) return null
+    return this.mcpVault.get(server.name)
+  }
+  async requireMcpCredential(server) {
+    if (!server.credentialKind) return
+    const record = await this.mcpCredential(server)
+    if (!record?.[server.credentialKind === 'bearer' ? 'apiKey' : 'clientSecret']) throw new Error(`Credentials for ${server.displayName || server.name} are missing. Edit the connection before connecting.`)
+  }
+  redact(value) {
+    for (const secret of [this.key, ...this.mcpVault.values()].filter(Boolean)) this.redactions.add(secret)
+    const secrets = [...this.redactions].sort((a, b) => b.length - a.length)
+    const serialized = JSON.stringify(value)
+    if (serialized === undefined) return value
+    return JSON.parse(secrets.reduce((text, secret) => text.replaceAll(JSON.stringify(secret).slice(1, -1), '[redacted]'), serialized))
+  }
   async addProject(directory, { save = true, sources = [] } = {}) {
     const canonical = await fs.realpath(directory)
     if (!(await fs.stat(canonical)).isDirectory()) throw new Error('Choose a project folder.')
@@ -258,8 +329,13 @@ class Store {
     let connected = false, credentialError = ''
     try { connected = Boolean(await this.getKey()) } catch (error) { credentialError = error.message }
     const models = this.state.models.filter(model => connected && (model.providerID || 'collectiviq') === 'collectiviq')
+    const mcps = await Promise.all(this.state.mcps.map(async server => {
+      const credentialStatus = server.credentialKind ? server.credentialStorage === 'session' && !this.mcpVault.session.has(server.name) ? 'missing' : await this.mcpVault.status(server.name) : undefined
+      return { ...server, credentialStatus, hasCredential: ['saved', 'session'].includes(credentialStatus) }
+    }))
     return {
       ...this.state,
+      mcps,
       models,
       connected, credentialError,
       credentialStatus: credentialError ? 'unavailable' : await fs.access(this.vault).then(() => this.canEncrypt() ? 'saved' : 'locked', () => this.key ? 'session' : 'missing'),

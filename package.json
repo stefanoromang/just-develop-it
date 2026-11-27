@@ -1,9 +1,9 @@
 {
   "name": "collectiviq-just-develop-it",
   "productName": "CollectivIQ Just Develop it",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "private": true,
-  "description": "A free-to-use black developer console for CollectivIQ, with project conversations, MCP tools and secure API-key access.",
+  "description": "A free-to-use CollectivIQ developer console with easy MCP setup, secure connector credentials, project scopes and a focused black workspace.",
   "author": "Stefano Roman Gunness",
   "homepage": "https://github.com/stefanoromang/collectiviq-just-develop-it",
   "repository": {
@@ -66,9 +66,11 @@
       "LICENSE",
       "THIRD-PARTY-NOTICES.md",
       "assets/icon.png",
-      "assets/licenses/**"
+      "assets/licenses/**",
+      "!node_modules/@opencode/cli/bin/**"
     ],
     "mac": {
+      "files": ["dist/**", "electron/**", "package.json", "LICENSE", "THIRD-PARTY-NOTICES.md", "assets/icon.png", "assets/licenses/**", "!node_modules/@opencode/cli/bin/**", "!node_modules/@opencode/cli-linux*/**", "!node_modules/@opencode/cli-windows*/**"],
       "category": "public.app-category.developer-tools",
       "target": [
         "zip"
@@ -77,6 +79,7 @@
       "artifactName": "CollectivIQ-Just-Develop-it-${version}-mac-${arch}.${ext}"
     },
     "linux": {
+      "files": ["dist/**", "electron/**", "package.json", "LICENSE", "THIRD-PARTY-NOTICES.md", "assets/icon.png", "assets/licenses/**", "!node_modules/@opencode/cli/bin/**", "!node_modules/@opencode/cli-darwin*/**", "!node_modules/@opencode/cli-windows*/**"],
       "target": [
         "tar.gz"
       ],
@@ -86,6 +89,7 @@
       "executableName": "ciq-developer-terminal"
     },
     "win": {
+      "files": ["dist/**", "electron/**", "package.json", "LICENSE", "THIRD-PARTY-NOTICES.md", "assets/icon.png", "assets/licenses/**", "!node_modules/@opencode/cli/bin/**", "!node_modules/@opencode/cli-darwin*/**", "!node_modules/@opencode/cli-linux*/**"],
       "target": [
         "nsis",
         "portable"

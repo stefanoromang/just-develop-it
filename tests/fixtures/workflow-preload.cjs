@@ -7,9 +7,13 @@ const state = {
     { id: 'beta', name: 'Beta', directory: '/fixture/beta', memory: '', memoryEnabled: true, opened: 1, sessions: [] },
   ], activeProjectID: 'alpha', connected: true, secureStorage: false,
   models: [{ id: 'fixture', providerID: 'collectiviq', provider: 'CollectivIQ', name: 'Fixture', tools: true, context: null }],
-  selectedModel: 'collectiviq/fixture', cadence: 'manual', lastRefresh: 1, toolsConfirmed: false, mcps: [],
+  selectedModel: 'collectiviq/fixture', cadence: 'manual', lastRefresh: 1, toolsConfirmed: false,
+  mcps: [
+    { name: 'fixture-docs', displayName: 'Project Docs', scope: 'personal', authentication: 'none', config: { type: 'remote', url: 'https://example.com/mcp', disabled: false, oauth: false } },
+    { name: 'beta-docs', displayName: 'Beta private docs', scope: 'project', projectID: 'beta', authentication: 'oauth', config: { type: 'remote', url: 'https://example.org/mcp', disabled: true } },
+  ],
   gateway: '', modelsAvailable: true, theme: 'black',
-  updates: { currentVersion: '0.7.0-test', lastCheck: 1, intervalDays: 3.5, skippedVersion: '', autoDownload: false,
+  updates: { currentVersion: '0.8.0-test', lastCheck: 1, intervalDays: 3.5, skippedVersion: '', autoDownload: false,
     downloading: false, progress: 0, ready: false, installing: false, error: '', downloaded: null, latest: null },
 }
 let reads = 0
@@ -25,7 +29,10 @@ contextBridge.exposeInMainWorld('ciq', {
     else if (command === 'session.select') state.projects.find(project => project.id === payload.projectID).activeSessionID = payload.sessionID
     else if (command === 'session.model') state.projects.find(project => project.id === payload.projectID).sessions.find(session => session.id === payload.sessionID).model = payload.model
     else if (command === 'session.messages') return { data: [], active: false, cursor: { next: null } }
-    else if (['permission.list', 'form.list', 'mcp.list'].includes(command)) return { data: [] }
+    else if (['permission.list', 'form.list'].includes(command)) return { data: [] }
+    else if (command === 'mcp.list') return { data: state.mcps.map(server => ({ name: server.name, status: { status: server.config.disabled ? 'disabled' : 'connected' } })) }
+    else if (command === 'mcp.check') return { data: { name: payload.name, status: { status: 'connected' } } }
+    else if (command === 'mcp.toggle') state.mcps.find(server => server.name === payload.name).config.disabled = !payload.enabled
     else if (command === 'shell.run') { reads = 0; return { data: { id: 'shell-fixture' } } }
     else if (command === 'shell.output') {
       reads++

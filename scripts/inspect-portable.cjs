@@ -13,6 +13,11 @@ assert.equal(manifest.productName, 'CollectivIQ Just Develop it')
 const engineName = `@opencode/cli-${platform}-x64-baseline`
 const engine = path.join(`${archive}.unpacked`, 'node_modules', engineName, 'bin', platform === 'linux' ? 'opencode' : 'opencode.exe')
 assert.ok(fs.statSync(engine).size > 1_000_000, 'Matching native engine must be bundled')
+const nativePackages = path.join(`${archive}.unpacked`, 'node_modules', '@opencode')
+for (const name of fs.readdirSync(nativePackages)) {
+  if (name !== 'cli') assert.ok(name.startsWith(`cli-${platform}-`), `Foreign engine must not be bundled: ${name}`)
+}
+assert.equal(fs.existsSync(path.join(nativePackages, 'cli', 'bin')), false, 'Duplicate CLI executable must not be bundled')
 const logo = asar.extractFile(archive, 'dist/brand/ciq-for-developers.jpeg')
 assert.ok(logo.length > 10_000)
 assert.ok(asar.extractFile(archive, 'THIRD-PARTY-NOTICES.md').length)

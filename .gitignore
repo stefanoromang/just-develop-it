@@ -13,5 +13,6 @@ docs/opencode-rea-evidence.json
 *.p12
 *.pfx
 gateway-key.bin
+mcp-credentials.bin
 workspace.json
 engine/

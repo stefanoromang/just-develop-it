@@ -53,4 +53,10 @@ Theme switching and the old About panel are removed. Application display name,
 package/download names and GitHub repository are renamed. Internal app identity,
 user-data location and Linux executable name remain stable for upgrade safety.
 
+0.8.0 adds connector display metadata, personal/project runtime scopes, a separate
+encrypted MCP credential vault, explicit None/Bearer/OAuth setup and UI catalog
+templates. Global engine config keeps MCPs disabled; location-scoped runtime
+overrides enable approved connectors. Automatic project `opencode.json(c)` discovery
+is disabled to prevent a pre-filter auto-connection. Other app configs are untouched.
+
 No live model generation without a user-supplied key. Validate gateway behavior with local fixtures. Test real engine startup, API schemas, sessions, memory, MCP persistence and permission controls without paid requests. No claim of full OpenCode feature parity or better memory/performance until measured.

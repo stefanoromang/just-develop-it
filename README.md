@@ -14,7 +14,7 @@ API usage is separate and follows your account's pricing and quotas.
 
 **Quick start:** connect CollectivIQ → open a folder → choose a model → build.
 
-**Version 0.7.0** · [Downloads](https://github.com/stefanoromang/collectiviq-just-develop-it/releases)
+**Version 0.8.0** · [Downloads](https://github.com/stefanoromang/collectiviq-just-develop-it/releases)
 · [Build and installation](#build)
 
 ![CollectivIQ Just Develop it with a black console, centered developer logo and CollectivIQ-only setup](docs/images/workspace-0.7.0.png)
@@ -37,13 +37,13 @@ Downloads are **unsigned**, and the macOS preview is **not notarized**.
 | macOS Apple Silicon · `mac-arm64.zip` | Extract into `~/Applications` |
 | macOS Intel · `mac-x64.zip` | Extract into `~/Applications` |
 
-### 0.7.0 portable preview downloads
+### 0.8.0 portable preview downloads
 
 | Ready to download | Validation |
 |---|---|
-| [Mac Apple Silicon](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.7.0/CollectivIQ-Just-Develop-it-0.7.0-mac-arm64.zip) | Built, launched and tested on macOS |
-| [Windows x64 portable — no installer](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.7.0/CollectivIQ-Just-Develop-it-0.7.0-windows-x64-portable.exe) | Cross-built; no-elevation manifests checked, native launch pending |
-| [Debian / Ubuntu x64 portable](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.7.0/CollectivIQ-Just-Develop-it-0.7.0-linux-x64.tar.gz) | Cross-built; package/ELF/engine checked, native launch pending |
+| [Mac Apple Silicon](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.8.0/CollectivIQ-Just-Develop-it-0.8.0-mac-arm64.zip) | Built, launched and tested on macOS |
+| [Windows x64 portable — no installer](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.8.0/CollectivIQ-Just-Develop-it-0.8.0-windows-x64-portable.exe) | Cross-built; no-elevation manifests checked, native launch pending |
+| [Debian / Ubuntu x64 portable](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.8.0/CollectivIQ-Just-Develop-it-0.8.0-linux-x64.tar.gz) | Cross-built; package/ELF/engine checked, native launch pending |
 
 This release is explicitly marked **prerelease**, not stable: GitHub Actions is
 disabled for the account, so native Windows/Linux/Intel Mac checks could not run.
@@ -51,7 +51,7 @@ The complete stable-release gate above remains unchanged. Older apps may require
 a manual install; the new updater excludes prereleases from automatic installs.
 
 See [download instructions](docs/DOWNLOADS.md) and
-[0.7.0 release notes](docs/RELEASE-0.7.0.md). Only download packages actually attached to a release.
+[0.8.0 release notes](docs/RELEASE-0.8.0.md). Only download packages actually attached to a release.
 
 > **Updating from 0.1.2:** 0.1.2 has no updater. Install the latest release once manually.
 > From 0.2.0 onward, CIQ checks its GitHub releases about twice a week and can
@@ -71,9 +71,13 @@ See [download instructions](docs/DOWNLOADS.md) and
 - One left sidebar for projects, conversations, models, MCPs and memory.
 - **Fast project switching:** ⌘/Ctrl P, keyboard navigation, path search, pinned
   projects, sidebar filtering and a persistent project context bar.
-- **MCP import and editing:** paste Claude/Cursor or OpenCode JSON/JSONC,
-  review before importing, edit servers, and configure environment-backed
-  headers, working directories and timeouts. Saved/imported servers stay disabled.
+- **MCP setup without guesswork:** name, URL, personal/project scope and clear
+  None / Bearer key / OAuth choices. Secure credential storage, local catalog
+  templates, health rechecks and clear connection cards. JSON import and local
+  commands remain available. New/edited/imported servers start disconnected.
+
+  ![MCP connection cards showing actual status, personal and project scopes, search and connection controls](docs/images/mcp-connections-0.8.0.png)
+  *UI test fixture shown; this is not a live connection to example.com.*
 - **Safer unfinished work:** per-conversation drafts for the window session,
   close confirmation, and command output drained through the final exit status.
 - **Import projects in bulk** from Claude Code, Codex, Cursor, OpenCode,
@@ -170,7 +174,12 @@ The workflow in `.github/workflows/build.yml` builds native artifacts on separat
    otherwise start chat-only; declared chat-only models never get tools forced on.
 4. Choose a model, then open a project folder. Each project has its own
    conversation list and editable notes.
-5. Add MCP servers in **MCP connections** with a remote URL, local JSON command array, or **Paste JSON**. Review the import before saving; duplicate names are never overwritten. Editing disconnects a server until explicitly reconnected. Remote servers use OAuth when advertised; advanced headers/environment use `{env:NAME}` references, not literal secrets. Required environment variables must be present when the application launches. Local commands run as your user; review them before connecting.
+5. In **MCP connections**, choose **Add MCP server** or **Browse catalog**. Give it
+   a display name, full endpoint, local scope and authentication. Save, then
+   explicitly Connect/Sign in. Bearer credentials and optional OAuth client
+   secrets can use OS-protected storage or memory only. Advanced headers/env use
+   `{env:NAME}` references. Local commands execute as your user. See the
+   [connector guide](docs/MCP-CONNECTORS.md) for limits and troubleshooting.
 6. Choose daily, weekly or manual model refresh. Checks happen while CIQ is open and catch up after relaunch. The previous successful inventory survives failures. Existing conversation selections never change automatically.
 7. CIQ checks this repository's GitHub releases about twice a week, catches up
    on launch, and downloads a newer version when one exists. The download is
@@ -202,10 +211,18 @@ before you send a prompt or run a command. **⌘/Ctrl `** toggles the command pa
 - Conversation history persists in the isolated local OpenCode database. The visible timeline loads the latest 80 messages and can page earlier messages; this is separate from model context compaction.
 - Project memory is **explicit user-edited notes**, not an unbounded or hidden automatic memory system. Notes can be disabled per project. Enabled notes are included in that project's new model prompts.
 - Saved gateway keys are encrypted through Electron `safeStorage`. macOS uses Keychain-backed protection; Windows uses DPAPI; Linux requires a secure available backend. `basic_text` is rejected. Session-only mode keeps the key in memory and requires reconnection after quitting. Legacy third-party key vaults are left untouched, never loaded or injected.
+- MCP Bearer keys and optional client secrets use a separate encrypted vault or
+  session memory; they are not model-provider credentials. Local project scope
+  does not create or share a connector in your CollectivIQ organization.
 - This preview has no telemetry or cloud history sync. Prompt content, project context required by tools, and enabled notes are sent to the selected gateway model; connected remote MCP servers receive their tool inputs.
 - Filesystem, shell and MCP tool requests require explicit permission in the interface. A subprocess still runs with the current user's OS permissions: this is **not an OS filesystem sandbox**. The renderer is sandboxed.
 - The command panel executes commands you explicitly submit. It is a non-interactive shell output panel, not a PTY terminal emulator.
-- The private engine uses its own config/data/cache/state paths and a loopback API password. The existing OpenCode installation and global config are not changed. Project-local `AGENTS.md`, skills and `opencode.json(c)` are still discovered by the engine; open only projects you trust.
+- The private engine uses its own config/data/cache/state paths and a loopback
+  API password. The existing OpenCode installation and global config are not
+  changed. Automatic project `opencode.json(c)` discovery is disabled in this
+  app so project files cannot connect an MCP before its scope is applied. Import
+  intended MCP configuration through the UI instead. Open only trusted projects;
+  approval prompts are not an OS process/filesystem sandbox.
 
 ## Current limitations
 
