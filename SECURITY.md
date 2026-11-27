@@ -13,11 +13,13 @@ before disclosing exploit details. Do not use a public issue to share secrets.
   Approval prompts are not an OS-level filesystem sandbox.
 - Open only trusted project folders. OpenCode discovers project configuration,
   plugins, instructions and skills, which can affect the engine.
-- Saved gateway and provider keys use Electron safeStorage; Linux's insecure `basic_text`
+- Saved gateway keys use Electron safeStorage; Linux's insecure `basic_text`
   fallback is rejected. Session-only storage is available.
-- Generation requires a key connected inside CIQ. The native prompt/model actions
-  check credentials even for cached catalogs. Built-in keyless providers are
-  excluded; the isolated engine allows only currently keyed providers by default.
+- Generation requires a CollectivIQ Developer/Gateway key connected inside CIQ.
+  The native prompt/model actions check credentials even for cached catalogs.
+  Provider policy admits only CollectivIQ, and third-party provider IPC is removed.
+  Legacy external-provider vaults are neither loaded nor deleted. MCP OAuth
+  routes are scoped to actual MCP integrations, not model-provider accounts.
 - Prompt/context data is sent to the selected provider model. MCP tools can send
   their inputs to the configured server.
 - The macOS preview is unsigned and not notarized. Do not disable OS security

@@ -2,6 +2,7 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { validateMcp } = require('./mcp.cjs')
+const { THEME_IDS } = require('./appearance.cjs')
 
 const GATEWAY = 'https://api.prod.collectiviq.ai/v1'
 const intervals = { daily: 86_400_000, weekly: 604_800_000, manual: Infinity }
@@ -15,8 +16,8 @@ function modelKey(model) {
 }
 
 function findModel(models, key) {
-  if (!key) return null
-  return models.find(model => modelKey(model) === key) || models.find(model => model.id === key) || null
+  if (typeof key !== 'string' || !key) return null
+  return models.find(model => modelKey(model) === key) || (!key.includes('/') && models.find(model => model.id === key)) || null
 }
 
 function normalizeModels(payload) {
@@ -45,46 +46,6 @@ function normalizeModels(payload) {
   return models.sort((a, b) => a.name.localeCompare(b.name))
 }
 
-// Catalog entries are not authorization: only explicit key-based providers qualify.
-function normalizeEngineModels(payload, providerNames = {}, allowed = []) {
-  if (!payload || !Array.isArray(payload.data)) throw new Error('The coding engine returned an invalid model catalog.')
-  const allow = new Set(allowed)
-  const seen = new Set()
-  const models = []
-  for (const item of payload.data) {
-    if (!item || typeof item.modelID !== 'string' || !item.modelID.trim()) continue
-    const providerID = typeof item.providerID === 'string' ? item.providerID : ''
-    if (!providerID || providerID === 'opencode' || !allow.has(providerID)) continue
-    if (item.type && item.type !== 'chat') continue
-    const key = `${providerID}/${item.modelID}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    models.push({
-      id: item.modelID,
-      providerID,
-      provider: providerNames[providerID] || providerID,
-      name: typeof item.name === 'string' && item.name.trim() ? item.name.slice(0, 180) : item.modelID,
-      tools: typeof item.capabilities?.tools === 'boolean' ? item.capabilities.tools : null,
-      context: Number.isFinite(item.limit?.context) && item.limit.context > 0 ? item.limit.context : null,
-    })
-  }
-  return models.sort((a, b) => a.name.localeCompare(b.name))
-}
-
-function mergeModels(...groups) {
-  const seen = new Set()
-  const models = []
-  for (const group of groups) {
-    for (const model of group || []) {
-      const key = modelKey(model)
-      if (seen.has(key)) continue
-      seen.add(key)
-      models.push(model)
-    }
-  }
-  return models.sort((a, b) => a.name.localeCompare(b.name))
-}
-
 async function fetchModels(key, { fetchImpl = fetch, baseURL = GATEWAY } = {}) {
   const response = await fetchImpl(`${baseURL}/models`, {
     headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' },
@@ -99,23 +60,16 @@ async function fetchModels(key, { fetchImpl = fetch, baseURL = GATEWAY } = {}) {
 }
 
 function engineConfig(state, authorizedProviders = []) {
-  const allowed = new Set(authorizedProviders.filter(id => id !== 'opencode'))
-  const models = (Array.isArray(state.models) ? state.models : []).filter(model => allowed.has(model.providerID || 'collectiviq'))
-  const groups = new Map()
-  for (const model of models) {
-    const providerID = model.providerID || 'collectiviq'
-    if (!groups.has(providerID)) groups.set(providerID, [])
-    groups.get(providerID).push(model)
-  }
+  const allowed = authorizedProviders.includes('collectiviq')
+  const models = (Array.isArray(state.models) ? state.models : []).filter(model => allowed && (model.providerID || 'collectiviq') === 'collectiviq')
   const providers = {}
-  const collectiviq = groups.get('collectiviq')
-  if (collectiviq?.length) {
+  if (models.length) {
     providers.collectiviq = {
       name: 'CollectivIQ',
       env: ['CIQ_GATEWAY_KEY'],
       package: '@opencode/ai/providers/openai-compatible',
       settings: { baseURL: GATEWAY, apiKey: '{env:CIQ_GATEWAY_KEY}' },
-      models: Object.fromEntries(collectiviq.map(model => [model.id, {
+      models: Object.fromEntries(models.map(model => [model.id, {
         name: model.name,
         // Capability is user-confirmed when the catalog does not declare it.
         capabilities: { tools: model.tools === true || (model.tools === null && state.toolsConfirmed === true) },
@@ -134,7 +88,7 @@ function engineConfig(state, authorizedProviders = []) {
     // Everything else stays blocked even if the host has unrelated credentials.
     policies: [
       { action: 'provider.use', resource: '*', effect: 'deny' },
-      ...[...allowed].map(providerID => ({ action: 'provider.use', resource: providerID, effect: 'allow' })),
+      ...(allowed ? [{ action: 'provider.use', resource: 'collectiviq', effect: 'allow' }] : []),
     ],
     mcp: { servers: Object.fromEntries((state.mcps || []).map(m => [m.name, m.config])) },
     // CIQ ships no implicit external instructions or user-global MCP servers.
@@ -143,6 +97,7 @@ function engineConfig(state, authorizedProviders = []) {
 }
 
 function migrateState(state) {
+  const unqualifiedModels = (Array.isArray(state.models) ? state.models : []).filter(model => !model.providerID)
   state.models = (Array.isArray(state.models) ? state.models : []).map(model => ({
     ...model,
     providerID: typeof model.providerID === 'string' && model.providerID ? model.providerID : 'collectiviq',
@@ -150,23 +105,29 @@ function migrateState(state) {
   for (const model of state.models) delete model.free
   // Qualify legacy session IDs before removing catalogs, so equal model names
   // cannot silently redirect an old conversation to another provider.
+  const legacyModel = key => findModel(state.models, key) || unqualifiedModels.find(model => model.id === key)
   for (const project of state.projects || []) {
     for (const session of project.sessions || []) {
-      const model = findModel(state.models, session.model)
+      const model = legacyModel(session.model)
       if (model) session.model = modelKey(model)
     }
   }
-  const previousSelection = findModel(state.models, state.selectedModel)
-  state.models = state.models.filter(model => model.providerID !== 'opencode')
-  const selected = previousSelection?.providerID === 'opencode' ? null : findModel(state.models, state.selectedModel)
+  const previousSelection = legacyModel(state.selectedModel)
+  if (Array.isArray(state.newModels)) state.newModels = state.newModels.flatMap(key => {
+    const model = legacyModel(key)
+    return model && (model.providerID || 'collectiviq') === 'collectiviq' ? [modelKey(model)] : []
+  })
+  state.models = state.models.filter(model => model.providerID === 'collectiviq')
+  const selected = previousSelection && (previousSelection.providerID || 'collectiviq') === 'collectiviq' ? previousSelection : null
   if (state.selectedModel && !selected) state.selectedModel = ''
   else if (selected) state.selectedModel = modelKey(selected)
   delete state.freeEnabled
   delete state.freeProvider
-  if (Array.isArray(state.newModels)) state.newModels = state.newModels.filter(key => typeof key === 'string' && !key.startsWith('opencode/'))
   state.providers = Array.isArray(state.providers)
-    ? state.providers.filter(provider => provider && typeof provider.id === 'string' && provider.id && provider.id !== 'opencode' && Array.isArray(provider.env))
+    ? state.providers.filter(provider => provider && typeof provider.id === 'string' && provider.id && !['opencode', 'collectiviq'].includes(provider.id))
+      .map(provider => ({ id: provider.id, name: typeof provider.name === 'string' ? provider.name : provider.id, disabled: true }))
     : []
+  state.theme = THEME_IDS.includes(state.theme) ? state.theme : 'graphite'
   state.updates = {
     lastCheck: 0, latest: null, skippedVersion: '', autoDownload: true,
     ...(state.updates && typeof state.updates === 'object' ? state.updates : {}),
@@ -189,17 +150,12 @@ class Store {
     this.secureStorage = secureStorage
     this.file = path.join(directory, 'workspace.json')
     this.vault = path.join(directory, 'gateway-key.bin')
-    this.providerVault = path.join(directory, 'provider-keys.bin')
     this.key = null
-    this.providerKeys = Object.create(null)
-    this.savedProviderKeys = Object.create(null)
-    this.vaultQueue = Promise.resolve()
-    this.providerKeysLoaded = false
     this.queue = Promise.resolve()
     this.runtime = { version: '', update: {} }
     this.state = {
       version: 1, projects: [], models: [], mcps: [], cadence: 'daily', selectedModel: '',
-      lastRefresh: 0, toolsConfirmed: false, providers: [],
+      lastRefresh: 0, toolsConfirmed: false, providers: [], theme: 'graphite',
       updates: { lastCheck: 0, latest: null, skippedVersion: '', autoDownload: true },
     }
   }
@@ -251,75 +207,9 @@ class Store {
     await fs.unlink(this.vault).catch(error => { if (error.code !== 'ENOENT') throw error })
     this.key = null
   }
-  async loadProviderKeys() {
-    if (this.providerKeysLoaded) return
-    try {
-      if (!this.canEncrypt()) return
-      const parsed = JSON.parse(this.secureStorage.decryptString(await fs.readFile(this.providerVault)))
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || Object.values(parsed).some(value => typeof value !== 'string')) throw new Error('Invalid vault')
-      this.savedProviderKeys = Object.assign(Object.create(null), parsed)
-      this.providerKeysLoaded = true
-    } catch (error) {
-      if (error.code === 'ENOENT') { this.providerKeysLoaded = true; return }
-      throw new Error('Saved provider keys could not be unlocked. Reconnect those providers; the saved vault has not been overwritten.')
-    }
-  }
-  async persistProviderKeys(keys) {
-    if (!this.canEncrypt()) throw new Error('Secure OS credential storage is unavailable. Connect this provider for this session only.')
-    const temp = `${this.providerVault}.${randomUUID()}.tmp`
-    try {
-      await fs.writeFile(temp, this.secureStorage.encryptString(JSON.stringify(keys)), { mode: 0o600 })
-      await fs.rename(temp, this.providerVault)
-    } finally { await fs.unlink(temp).catch(() => {}) }
-  }
-  async getProviderKey(providerID) {
-    await this.loadProviderKeys()
-    return this.providerKeys[providerID] || this.savedProviderKeys[providerID] || null
-  }
-  setProviderKey(providerID, key, remember) {
-    const task = this.vaultQueue.then(async () => {
-      await this.loadProviderKeys()
-      const next = Object.assign(Object.create(null), this.savedProviderKeys)
-      if (remember) next[providerID] = key
-      else delete next[providerID]
-      if (remember || this.canEncrypt()) await this.persistProviderKeys(next)
-      else if (await fs.access(this.providerVault).then(() => true, () => false)) throw new Error('Unlock secure storage before changing a saved provider key.')
-      this.savedProviderKeys = next
-      if (remember || !key) delete this.providerKeys[providerID]
-      else this.providerKeys[providerID] = key
-    })
-    this.vaultQueue = task.catch(() => {})
-    return task
-  }
-  async clearProviderKey(providerID) {
-    return this.setProviderKey(providerID, null, false)
-  }
-  async providerEnv() {
-    await this.loadProviderKeys().catch(() => {})
-    const env = {}
-    for (const provider of this.state.providers) {
-      const key = await this.getProviderKey(provider.id).catch(() => null)
-      if (!key) continue
-      for (const name of provider.env) env[name] = key
-    }
-    return env
-  }
-  async activeProviderIDs() {
-    const ids = []
-    if (await this.getKey().catch(() => null)) ids.push('collectiviq')
-    for (const provider of this.state.providers) {
-      if (provider.id !== 'opencode' && await this.getProviderKey(provider.id).catch(() => null)) ids.push(provider.id)
-    }
-    return ids
-  }
   async requireModelCredential(model) {
-    const providerID = model?.providerID || 'collectiviq'
-    if (providerID === 'opencode') throw new Error('Built-in keyless models are no longer available. Choose a model connected with your API key.')
-    if (providerID === 'collectiviq') {
-      if (!await this.getKey()) throw new Error('Connect your CollectivIQ Developer API key in Models & API keys.')
-    } else if (!this.state.providers.some(provider => provider.id === providerID) || !await this.getProviderKey(providerID)) {
-      throw new Error(`Connect ${model.provider || providerID} with your API key in Models & API keys.`)
-    }
+    if (!model || (model.providerID || 'collectiviq') !== 'collectiviq') throw new Error('Only CollectivIQ models are available. Choose a model using your CollectivIQ API key.')
+    if (!await this.getKey()) throw new Error('Connect your CollectivIQ Developer API key in CollectivIQ models.')
   }
   async addProject(directory, { save = true, sources = [] } = {}) {
     const canonical = await fs.realpath(directory)
@@ -365,19 +255,10 @@ class Store {
     return project
   }
   async publicState() {
-    const providers = []
-    for (const provider of this.state.providers) {
-      let connected = false, credentialStatus = 'unavailable'
-      try {
-        connected = Boolean(await this.getProviderKey(provider.id))
-        credentialStatus = this.providerKeys[provider.id] ? 'session' : this.savedProviderKeys[provider.id] ? 'saved' : 'missing'
-      } catch { /* keep project history and other keys accessible */ }
-      providers.push({ ...provider, connected, credentialStatus })
-    }
+    const providers = this.state.providers.map(provider => ({ id: provider.id, name: provider.name, disabled: true, connected: false, credentialStatus: 'disabled' }))
     let connected = false, credentialError = ''
     try { connected = Boolean(await this.getKey()) } catch (error) { credentialError = error.message }
-    const authorized = new Set([...(connected ? ['collectiviq'] : []), ...providers.filter(provider => provider.connected).map(provider => provider.id)])
-    const models = this.state.models.filter(model => model.providerID !== 'opencode' && authorized.has(model.providerID || 'collectiviq'))
+    const models = this.state.models.filter(model => connected && (model.providerID || 'collectiviq') === 'collectiviq')
     return {
       ...this.state,
       models,
@@ -399,6 +280,6 @@ function memoryPrompt(project, text) {
 
 module.exports = {
   GATEWAY, Store, shouldRefresh, modelKey, findModel,
-  normalizeModels, normalizeEngineModels, mergeModels, fetchModels, engineConfig,
+  normalizeModels, fetchModels, engineConfig,
   migrateState, atomicJSON, validateMcp, memoryPrompt,
 }

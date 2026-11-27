@@ -11,7 +11,10 @@ const project = path.join(root, 'fixture-project')
 fs.mkdirSync(project)
 fs.mkdirSync(process.env.CIQ_TEST_IMPORT_HOME)
 fs.mkdirSync(process.env.CIQ_TEST_USER_DATA)
-fs.writeFileSync(path.join(process.env.CIQ_TEST_USER_DATA, 'workspace.json'), JSON.stringify({ freeEnabled: true, selectedModel: 'opencode/legacy', models: [{ id: 'legacy', providerID: 'opencode', free: true }] }))
+fs.writeFileSync(path.join(process.env.CIQ_TEST_USER_DATA, 'workspace.json'), JSON.stringify({ freeEnabled: true, selectedModel: 'openai/shared', models: [{ id: 'legacy', providerID: 'opencode', free: true }, { id: 'shared', providerID: 'openai' }, { id: 'shared', providerID: 'collectiviq' }], providers: [{ id: 'openai', name: 'OpenAI', env: ['OPENAI_API_KEY'] }] }))
+const providerVault = path.join(process.env.CIQ_TEST_USER_DATA, 'provider-keys.bin')
+const providerBytes = Buffer.from('legacy provider vault: preserve these exact bytes')
+fs.writeFileSync(providerVault, providerBytes)
 fs.writeFileSync(path.join(process.env.CIQ_TEST_IMPORT_HOME, '.claude.json'), JSON.stringify({ projects: { [project]: {} } }))
 const importDbPath = path.join(process.env.CIQ_TEST_IMPORT_HOME, '.local', 'share', 'opencode')
 fs.mkdirSync(importDbPath, { recursive: true })
@@ -20,6 +23,15 @@ const importDb = new DatabaseSync(path.join(importDbPath, 'opencode.db'))
 importDb.exec('CREATE TABLE project (worktree TEXT)')
 importDb.prepare('INSERT INTO project VALUES (?)').run(project)
 importDb.close()
+const { Store } = require(process.env.CIQ_PACKAGE_APP_ROOT ? path.join(process.env.CIQ_PACKAGE_APP_ROOT, 'electron', 'core.cjs') : '../electron/core.cjs')
+const core = require(process.env.CIQ_PACKAGE_APP_ROOT ? path.join(process.env.CIQ_PACKAGE_APP_ROOT, 'electron', 'core.cjs') : '../electron/core.cjs')
+let gatewayCalls = 0, gatewayFailure = false
+core.fetchModels = async key => {
+  assert.equal(key, 'ciq-fixture-gateway-key')
+  gatewayCalls++
+  if (gatewayFailure) throw new Error('Fixture gateway unavailable')
+  return [{ id: 'fixture-model', providerID: 'collectiviq', name: 'Fixture model', provider: 'CollectivIQ', tools: true, context: null }]
+}
 require(process.env.CIQ_PACKAGE_APP_ROOT ? path.join(process.env.CIQ_PACKAGE_APP_ROOT, 'electron', 'main.cjs') : '../electron/main.cjs')
 const until = async condition => {
   for (let n = 0; n < 150; n++) {
@@ -41,16 +53,30 @@ app.whenReady().then(async () => {
   assert.equal('freeProvider' in state, false)
   assert.equal(state.modelsAvailable, false)
   assert.equal(state.updates.autoDownload, true)
+  assert.equal(state.selectedModel, '')
+  assert.equal(state.theme, 'graphite')
+  assert.equal(state.providers[0].disabled, true)
+  assert.equal(state.providers[0].connected, false)
   const info = await window.webContents.executeJavaScript('window.ciq.invoke("engine.info")')
   assert.equal(info.version, '2.2.6')
   await assert.rejects(window.webContents.executeJavaScript('window.ciq.invoke("unsupported")'), /Unsupported action/)
   await assert.rejects(window.webContents.executeJavaScript('window.ciq.invoke("free.enable")'), /Unsupported action/)
   assert.deepEqual((await window.webContents.executeJavaScript('window.ciq.invoke("models.refresh")')).models, [])
-  const providers = await window.webContents.executeJavaScript('window.ciq.invoke("provider.list")')
-  assert.ok(providers.data.some(provider => provider.id === 'anthropic'))
-  assert.equal(providers.data.some(provider => provider.id === 'opencode'), false)
-  await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke('provider.connect', { providerID: 'opencode', key: 'fixture-not-real', remember: false })`), /key-based provider/)
-  assert.ok(providers.data.every(provider => Array.isArray(provider.env) && provider.env.length > 0))
+  assert.equal(gatewayCalls, 0)
+  await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke('settings.save', { selectedModel: 'collectiviq/shared' })`), /CollectivIQ Developer API key/)
+  for (const command of ['provider.list', 'provider.connect', 'provider.disconnect']) {
+    await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke(${JSON.stringify(command)}, { providerID: 'openai', key: 'fixture-not-real' })`), /Unsupported action/)
+  }
+  const { THEME_IDS } = require(process.env.CIQ_PACKAGE_APP_ROOT ? path.join(process.env.CIQ_PACKAGE_APP_ROOT, 'electron', 'appearance.cjs') : '../electron/appearance.cjs')
+  for (const theme of THEME_IDS) {
+    const themed = await window.webContents.executeJavaScript(`window.ciq.invoke('settings.save', { theme: ${JSON.stringify(theme)} })`)
+    assert.equal(themed.theme, theme)
+    assert.equal(JSON.parse(fs.readFileSync(path.join(process.env.CIQ_TEST_USER_DATA, 'workspace.json'), 'utf8')).theme, theme)
+  }
+  await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke('settings.save', { theme: 'invalid', cadence: 'manual' })`), /appearance theme/)
+  assert.equal((await window.webContents.executeJavaScript(`window.ciq.invoke('state')`)).theme, 'rose')
+  assert.equal((await window.webContents.executeJavaScript(`window.ciq.invoke('state')`)).cadence, 'daily')
+  await window.webContents.executeJavaScript(`window.ciq.invoke('settings.save', { theme: 'graphite' })`)
   const security = await window.webContents.executeJavaScript('({ require:typeof require, process:typeof process, preview:document.querySelector(".preview-label")?.textContent, modal:document.querySelector("dialog[open] h2")?.textContent })')
   assert.equal(security.require, 'undefined')
   assert.equal(security.process, 'undefined')
@@ -63,12 +89,28 @@ app.whenReady().then(async () => {
   assert.equal(health.authentication, 'api-key-required')
   await window.webContents.executeJavaScript(`document.querySelector('.gateway-card button').click()`)
   await until(() => window.webContents.executeJavaScript(`document.querySelector('dialog h2')?.textContent === 'Connect CollectivIQ'`))
-  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('dialog button')).find(button => button.textContent.includes('another provider')).click()`)
-  await until(() => window.webContents.executeJavaScript(`Boolean(document.querySelector('.provider-option'))`))
-  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.provider-option')).find(button => button.textContent.includes('Anthropic')).click()`)
   await until(() => window.webContents.executeJavaScript(`Boolean(document.querySelector('dialog input[type="password"]'))`))
-  assert.match(await window.webContents.executeJavaScript(`document.querySelector('dialog form').textContent`), /Anthropic API key/)
+  assert.match(await window.webContents.executeJavaScript(`document.querySelector('dialog form').textContent`), /Developer.*API key/i)
+  assert.equal(await window.webContents.executeJavaScript(`Boolean(document.querySelector('.provider-option')) || Array.from(document.querySelectorAll('dialog button')).some(button => /another provider|Anthropic|OpenAI|Groq/i.test(button.textContent))`), false)
   await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Close dialog"]').click()`)
+  await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke('key.connect', { type: 'standard', key: 'ciq-fixture-gateway-key' })`), /Developer\/Gateway key/)
+  assert.equal(gatewayCalls, 0)
+  const connected = await window.webContents.executeJavaScript(`window.ciq.invoke('key.connect', { type: 'developer', key: 'ciq-fixture-gateway-key', remember: false })`)
+  assert.equal(connected.connected, true)
+  assert.deepEqual(connected.models.map(model => model.providerID), ['collectiviq'])
+  assert.equal(gatewayCalls, 1, 'Connect should validate the gateway catalog only once')
+  await window.webContents.executeJavaScript(`window.ciq.invoke('models.refresh')`)
+  assert.equal(gatewayCalls, 2)
+  gatewayFailure = true
+  await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke('models.refresh')`), /Fixture gateway unavailable/)
+  assert.equal((await window.webContents.executeJavaScript(`window.ciq.invoke('state')`)).models[0].id, 'fixture-model')
+  gatewayFailure = false
+  await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke('settings.save', { selectedModel: 'openai/fixture-model' })`), /available model/)
+  const disconnected = await window.webContents.executeJavaScript(`window.ciq.invoke('key.disconnect')`)
+  assert.equal(disconnected.connected, false)
+  assert.deepEqual(disconnected.models, [])
+  assert.equal(disconnected.selectedModel, '')
+  assert.deepEqual(fs.readFileSync(providerVault), providerBytes)
   const discovered = await window.webContents.executeJavaScript('window.ciq.invoke("project.discover")')
   assert.equal(discovered.candidates.length, 1)
   assert.deepEqual(discovered.warnings, [])
@@ -77,6 +119,30 @@ app.whenReady().then(async () => {
   assert.equal(imported.imported, 1)
   assert.equal(imported.state.projects.length, 1)
   const projectID = imported.state.projects[0].id
+  for (const command of ['mcp.auth', 'mcp.authStatus', 'mcp.authComplete']) {
+    await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke(${JSON.stringify(command)}, { projectID: ${JSON.stringify(projectID)}, integrationID: 'anthropic', attemptID: 'fixture', code: 'fixture' })`), /MCP server/)
+  }
+  const { Engine } = require(process.env.CIQ_PACKAGE_APP_ROOT ? path.join(process.env.CIQ_PACKAGE_APP_ROOT, 'electron', 'engine.cjs') : '../electron/engine.cjs')
+  const request = Engine.prototype.request
+  const oauthCalls = []
+  Engine.prototype.request = async function (method, route, body, directory, timeout) {
+    if (route === '/api/mcp') return { data: [{ name: 'fixture-mcp', integrationID: 'fixture-mcp', status: { status: 'needs_auth' } }] }
+    if (route === '/api/integration') return { data: [{ id: 'fixture-mcp', methods: [{ id: 'fixture-oauth', type: 'oauth' }] }] }
+    if (route.startsWith('/api/integration/fixture-mcp/connect/oauth')) {
+      oauthCalls.push({ method, route, body, directory })
+      return { data: { attemptID: 'fixture-attempt' } }
+    }
+    return request.call(this, method, route, body, directory, timeout)
+  }
+  try {
+    for (const command of ['mcp.auth', 'mcp.authStatus', 'mcp.authComplete']) {
+      await window.webContents.executeJavaScript(`window.ciq.invoke(${JSON.stringify(command)}, { projectID: ${JSON.stringify(projectID)}, integrationID: 'fixture-mcp', attemptID: 'fixture-attempt', code: 'fixture-code' })`)
+    }
+    assert.deepEqual(oauthCalls.map(call => call.method), ['POST', 'GET', 'POST'])
+    assert.deepEqual(oauthCalls[0].body, { methodID: 'fixture-oauth' })
+    assert.deepEqual(oauthCalls[2].body, { code: 'fixture-code' })
+    assert.equal(oauthCalls.every(call => call.directory === imported.state.projects[0].directory), true)
+  } finally { Engine.prototype.request = request }
   await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke('session.create', { projectID: ${JSON.stringify(projectID)}, model: 'opencode/legacy' })`), /available model/)
   const pinned = await window.webContents.executeJavaScript(`window.ciq.invoke('project.pin', { projectID: ${JSON.stringify(projectID)}, pinned: true })`)
   assert.equal(pinned.projects[0].pinned, true)
@@ -104,15 +170,15 @@ app.whenReady().then(async () => {
   const importedViaUI = await window.webContents.executeJavaScript(`window.ciq.invoke('state')`)
   assert.equal(importedViaUI.mcps[0].config.disabled, true)
   await window.webContents.executeJavaScript(`window.ciq.invoke('mcp.remove', { name: 'import-fixture' })`)
-  const { Store } = require(process.env.CIQ_PACKAGE_APP_ROOT ? path.join(process.env.CIQ_PACKAGE_APP_ROOT, 'electron', 'core.cjs') : '../electron/core.cjs')
   const vault = await new Store(process.env.CIQ_TEST_USER_DATA, safeStorage).load()
   if (vault.canEncrypt()) {
-    await vault.setProviderKey('groq', 'ciq-smoke-fixture-not-a-real-key', true)
+    await vault.setKey('ciq-smoke-fixture-not-a-real-key', true)
     const restored = await new Store(process.env.CIQ_TEST_USER_DATA, safeStorage).load()
-    assert.equal(await restored.getProviderKey('groq'), 'ciq-smoke-fixture-not-a-real-key')
-    assert.equal(fs.readFileSync(vault.providerVault).includes(Buffer.from('ciq-smoke-fixture-not-a-real-key')), false)
-    await restored.clearProviderKey('groq')
+    assert.equal(await restored.getKey(), 'ciq-smoke-fixture-not-a-real-key')
+    assert.equal(fs.readFileSync(vault.vault).includes(Buffer.from('ciq-smoke-fixture-not-a-real-key')), false)
+    await restored.clearKey()
   }
+  assert.deepEqual(fs.readFileSync(providerVault), providerBytes)
   await window.webContents.executeJavaScript(`document.querySelector('.import-projects-button').click()`)
   await until(() => window.webContents.executeJavaScript(`document.querySelector('dialog h2')?.textContent === 'Import your projects'`))
   await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('dialog button')).find(b => b.textContent.includes('Find projects')).click()`)
@@ -134,6 +200,8 @@ app.whenReady().then(async () => {
   console.log(JSON.stringify({ success: true, nativeBridge: true, version: info.version, secureStorage: state.secureStorage, enginePid, security }, null, 2))
   app.once('will-quit', () => {
     assert.throws(() => process.kill(enginePid, 0), 'Owned engine must stop when the app quits')
+    assert.deepEqual(fs.readFileSync(providerVault), providerBytes)
+    fs.rmSync(root, { recursive: true, force: true })
     console.log('Owned coding engine cleanup verified.')
   })
   await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.main-nav button')).find(b => b.textContent === 'Workspace').click()`)

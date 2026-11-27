@@ -38,7 +38,7 @@ class Engine {
   }
   async writeConfig() {
     const file = path.join(this.store.directory, 'engine', 'config', 'opencode', 'opencode.json')
-    const config = engineConfig(this.store.state, await this.store.activeProviderIDs())
+    const config = engineConfig(this.store.state, await this.store.getKey().catch(() => null) ? ['collectiviq'] : [])
     const serialized = JSON.stringify(config)
     if (serialized !== this.lastConfig) {
       await atomicJSON(file, config)
@@ -65,9 +65,6 @@ class Engine {
     }
     const key = await this.store.getKey().catch(() => null)
     if (key) env.CIQ_GATEWAY_KEY = key
-    // Third-party provider keys stay in CIQ's encrypted vault and are handed to
-    // the isolated engine only for this process. The engine never persists them.
-    Object.assign(env, await this.store.providerEnv())
     if (epoch !== this.epoch) throw new Error('Coding engine startup was canceled.')
     // Local API credentials are random per app launch and never exposed to the renderer.
     this.password = randomBytes(32).toString('hex')
@@ -142,11 +139,9 @@ class Engine {
     try { data = await response.json() } catch { throw new Error(`The engine returned an invalid response (HTTP ${response.status}).`) }
     if (!response.ok) {
       let message = data.message || data.error?.message || `Engine request failed (HTTP ${response.status}).`
-      for (const key of [this.store.key, ...Object.values(this.store.providerKeys), ...Object.values(this.store.savedProviderKeys)]) {
-        if (key) message = String(message).replaceAll(key, '[redacted]')
-      }
+      if (this.store.key) message = String(message).replaceAll(this.store.key, '[redacted]')
       if (/free usage limit|FreeUsageLimitError/i.test(String(message))) {
-        message = 'The provider usage limit was reached. Check your API account quota or choose another key-connected provider.'
+        message = 'The CollectivIQ usage limit was reached. Check your CollectivIQ API account quota.'
       }
       throw new Error(String(message).slice(0, 700))
     }

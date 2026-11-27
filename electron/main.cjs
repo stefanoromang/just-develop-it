@@ -3,8 +3,9 @@ const path = require('node:path')
 const fs = require('node:fs/promises')
 const {
   Store, fetchModels, shouldRefresh, validateMcp, memoryPrompt,
-  modelKey, findModel, normalizeEngineModels, mergeModels,
+  modelKey, findModel,
 } = require('./core.cjs')
+const { validateTheme } = require('./appearance.cjs')
 const { Engine } = require('./engine.cjs')
 const { discoverInWorker } = require('./imports.cjs')
 const { singleFlight } = require('./tasks.cjs')
@@ -34,9 +35,7 @@ function broadcast(event) {
   }
   if (window && !window.isDestroyed()) {
     let serialized = JSON.stringify(event)
-    for (const key of [store?.key, ...Object.values(store?.providerKeys || {}), ...Object.values(store?.savedProviderKeys || {})]) {
-      if (key) serialized = serialized.replaceAll(JSON.stringify(key).slice(1, -1), '[redacted]')
-    }
+    if (store?.key) serialized = serialized.replaceAll(JSON.stringify(store.key).slice(1, -1), '[redacted]')
     window.webContents.send('ciq:event', JSON.parse(serialized))
   }
 }
@@ -49,16 +48,16 @@ function requireSession(project, id) {
   if (!project.sessions.some(s => s.id === id)) throw new Error('This conversation does not belong to the selected project.')
   return encodeURIComponent(id)
 }
-function providerNames() {
-  const names = { collectiviq: 'CollectivIQ' }
-  for (const provider of store.state.providers) names[provider.id] = provider.name
-  return names
-}
 function currentSession(project, sessionID) {
   return project.sessions.find(session => session.id === (sessionID || project.activeSessionID))
 }
 async function requireModelCredential(model) {
   return store.requireModelCredential(model)
+}
+async function requireMcpIntegration(project, integrationID) {
+  text(integrationID, 300)
+  const servers = await engine.request('GET', '/api/mcp', undefined, project.directory)
+  if (!servers.data.some(server => server.integrationID === integrationID)) throw new Error('Choose an MCP server that requires sign-in.')
 }
 async function emitState() {
   syncUpdateRuntime()
@@ -81,52 +80,19 @@ async function refreshModels() {
   if (refreshInFlight) return refreshInFlight
   refreshInFlight = (async () => {
     const key = await store.getKey().catch(() => null)
-    const authorized = await store.activeProviderIDs()
-    if (!authorized.length) return store.publicState()
-    // Fetch independent catalogs concurrently rather than paying both latencies
-    // in sequence. Preserve each provider's previous catalog on failure.
-    const engineCatalog = authorized.some(id => id !== 'collectiviq') ? engine.request('GET', '/api/model').then(payload => ({ payload }), error => ({ error })) : null
-    let gatewayModels = []
-    let gatewayError = ''
-    if (key) {
-      try { gatewayModels = await fetchModels(key) }
-      catch (error) {
-        gatewayError = error.message
-        // Keep a previously validated catalog instead of silently dropping it.
-        gatewayModels = store.state.models.filter(model => model.providerID === 'collectiviq')
-      }
-    }
-    let engineModels = []
-    let engineError = ''
-    if (engineCatalog) {
-      try {
-        const result = await engineCatalog
-        if (result.error) throw result.error
-        const payload = result.payload
-        engineModels = normalizeEngineModels(payload, providerNames(), authorized.filter(id => id !== 'collectiviq'))
-      } catch (error) {
-        engineError = error.message
-        engineModels = store.state.models.filter(model => model.providerID !== 'collectiviq' && authorized.includes(model.providerID))
-      }
-    }
-    const models = mergeModels(gatewayModels, engineModels)
+    if (!key) return store.publicState()
+    // A failed refresh leaves the previously validated gateway catalog intact.
+    const models = await fetchModels(key)
     if (shuttingDown) return store.publicState()
-    if (!models.length) {
-      throw new Error(gatewayError || engineError || 'This provider returned no chat models. Check the API key and model access in your provider account.')
-    }
     const previous = new Set(store.state.models.map(modelKey))
     store.state.newModels = models.filter(model => !previous.has(modelKey(model))).map(modelKey)
     store.state.models = models
     store.state.lastRefresh = Date.now()
     const selected = findModel(models, store.state.selectedModel)
-    store.state.selectedModel = modelKey(selected || models.find(model => model.providerID === 'collectiviq') || models[0])
+    store.state.selectedModel = modelKey(selected || models[0])
     await store.save()
     await engine.config()
     await emitState()
-    if (gatewayError) {
-      broadcast({ type: 'ciq.refresh.error', data: { message: `CollectivIQ models could not refresh. ${gatewayError}` } })
-    }
-    if (engineError) broadcast({ type: 'ciq.refresh.error', data: { message: `Provider models could not refresh. ${engineError}` } })
     return await store.publicState()
   })().finally(() => { refreshInFlight = null })
   return refreshInFlight
@@ -301,24 +267,24 @@ async function action(command, p = {}) {
     const gateway = await fetchModels(key)
     await engine.stop()
     await store.setKey(key, p.remember === true)
-    store.state.models = mergeModels(gateway, store.state.models.filter(model => model.providerID !== 'collectiviq'))
+    store.state.models = gateway
     const selected = findModel(store.state.models, store.state.selectedModel)
     store.state.selectedModel = selected ? modelKey(selected) : modelKey(gateway[0])
     store.state.lastRefresh = Date.now()
     store.state.toolsConfirmed = p.toolsConfirmed === true
     await store.save(); await engine.config()
-    return refreshModels()
+    return store.publicState()
   }
   if (command === 'key.disconnect') {
     await engine.stop(); await store.clearKey()
-    store.state.models = store.state.models.filter(model => model.providerID !== 'collectiviq')
-    const selected = findModel(store.state.models, store.state.selectedModel)
-    store.state.selectedModel = selected ? modelKey(selected) : store.state.models[0] ? modelKey(store.state.models[0]) : ''
+    store.state.models = []
+    store.state.selectedModel = ''
     await store.save(); await engine.config()
-    return refreshModels().catch(() => store.publicState())
+    return store.publicState()
   }
   if (command === 'models.refresh') return refreshModels()
   if (command === 'settings.save') {
+    if (p.theme !== undefined) validateTheme(p.theme)
     if (p.cadence !== undefined) {
       if (!['daily', 'weekly', 'manual'].includes(p.cadence)) throw new Error('Choose daily, weekly or manual refresh.')
       store.state.cadence = p.cadence
@@ -330,50 +296,8 @@ async function action(command, p = {}) {
       await requireModelCredential(selected)
       store.state.selectedModel = modelKey(selected)
     }
+    if (p.theme !== undefined) store.state.theme = p.theme
     await store.save(); await engine.config(); return store.publicState()
-  }
-  if (command === 'provider.list') {
-    const payload = await engine.request('GET', '/api/integration')
-    const connected = new Set((await store.publicState()).providers.filter(provider => provider.connected).map(provider => provider.id))
-    const data = (payload.data || [])
-      .filter(integration => integration.id !== 'opencode' && integration.id !== 'collectiviq' && integration?.methods?.some(method => method.type === 'env' && method.names?.length))
-      .map(integration => ({
-        id: integration.id,
-        name: integration.name || integration.id,
-        env: integration.methods.find(method => method.type === 'env').names,
-        connected: connected.has(integration.id),
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name))
-    return { data }
-  }
-  if (command === 'provider.connect') {
-    const providerID = text(p.providerID, 100)
-    if (['opencode', 'collectiviq'].includes(providerID)) throw new Error('Choose a key-based provider from the list; use Connect CollectivIQ for the gateway.')
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/.test(providerID)) throw new Error('Choose a provider from the list.')
-    const key = text(p.key, 8192).trim()
-    if (key.length < 8 || /\s/.test(key)) throw new Error('Paste a valid provider API key.')
-    const payload = await engine.request('GET', '/api/integration')
-    const integration = (payload.data || []).find(item => item.id === providerID)
-    const method = integration?.methods?.find(item => item.type === 'env')
-    if (!method?.names?.length) throw new Error('This provider does not expose a key-based connection in this engine.')
-    await store.setProviderKey(providerID, key, p.remember === true)
-    const existing = store.state.providers.find(item => item.id === providerID)
-    if (existing) { existing.name = integration.name || providerID; existing.env = method.names }
-    else store.state.providers.push({ id: providerID, name: integration.name || providerID, env: method.names })
-    await store.save()
-    await engine.stop(); await engine.config()
-    return refreshModels()
-  }
-  if (command === 'provider.disconnect') {
-    const providerID = text(p.providerID, 100)
-    await store.clearProviderKey(providerID)
-    store.state.providers = store.state.providers.filter(provider => provider.id !== providerID)
-    store.state.models = store.state.models.filter(model => model.providerID !== providerID)
-    const selected = findModel(store.state.models, store.state.selectedModel)
-    store.state.selectedModel = selected ? modelKey(selected) : store.state.models[0] ? modelKey(store.state.models[0]) : ''
-    await store.save()
-    await engine.stop(); await engine.config()
-    return refreshModels().catch(() => store.publicState())
   }
   if (command === 'updates.check') return checkForUpdates({ manual: true })
   if (command === 'updates.download') {
@@ -468,6 +392,7 @@ async function action(command, p = {}) {
     return store.publicState()
   }
   if (command === 'mcp.auth') {
+    await requireMcpIntegration(project, p.integrationID)
     const list = await engine.request('GET', '/api/integration', undefined, project.directory)
     const integration = list.data.find(i => i.id === p.integrationID)
     const method = integration?.methods.find(m => m.type === 'oauth')
@@ -475,6 +400,7 @@ async function action(command, p = {}) {
     return engine.request('POST', `/api/integration/${encodeURIComponent(integration.id)}/connect/oauth`, { methodID: method.id }, project.directory)
   }
   if (command === 'mcp.authStatus' || command === 'mcp.authComplete') {
+    await requireMcpIntegration(project, p.integrationID)
     const route = `/api/integration/${encodeURIComponent(text(p.integrationID, 300))}/connect/oauth/${encodeURIComponent(text(p.attemptID, 300))}`
     return engine.request(command === 'mcp.authStatus' ? 'GET' : 'POST', command === 'mcp.authStatus' ? route : `${route}/complete`, command === 'mcp.authStatus' ? undefined : { code: text(p.code, 8192) }, project.directory)
   }
@@ -631,7 +557,7 @@ else {
       const key = await store.getKey().catch(() => null)
       const needsModels = !store.state.models.length
       const due = shouldRefresh(store.state.lastRefresh, store.state.cadence)
-      if ((needsModels || due) && (key || store.state.providers.length)) {
+      if ((needsModels || due) && key) {
         await refreshModels().catch(error => broadcast({ type: 'ciq.refresh.error', data: { message: error.message } }))
       }
     }
@@ -650,6 +576,6 @@ else {
     if (window && !window.isDestroyed() && !closeApproved) { window.close(); return }
     quitting = true; shuttingDown = true
     clearInterval(refreshTimer); clearInterval(updateTimer); clearTimeout(updateLaunchTimer)
-    Promise.allSettled([engine?.stop(), store?.queue, store?.vaultQueue]).finally(() => app.quit())
+    Promise.allSettled([engine?.stop(), store?.queue]).finally(() => app.quit())
   })
 }

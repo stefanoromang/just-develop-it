@@ -41,13 +41,47 @@ app.whenReady().then(async () => {
   }
   window.setContentSize(1440, 960)
   await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Open sidebar"]')?.click()`)
-  for (const [label, heading] of [['MCP connections', 'MCP connections'], ['Project memory', 'Project memory'], ['Models & API keys', 'Models & API keys'], ['Settings', 'Settings']]) {
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Choose color style"]').click()`)
+  await waitFor('document.querySelectorAll("dialog .theme-option").length === 7')
+  const themeNames = ['Graphite', 'Pearl', 'Midnight', 'Ocean', 'Forest', 'Amber', 'Rose']
+  for (const name of themeNames) {
+    await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('dialog .theme-option')).find(button => button.querySelector('.theme-option-title').textContent === ${JSON.stringify(name)}).click()`)
+    await waitFor(`document.documentElement.dataset.theme === ${JSON.stringify(name.toLowerCase())}`)
+    assert.equal(await window.webContents.executeJavaScript('document.querySelectorAll("dialog .theme-option[aria-pressed=true]").length'), 1)
+    await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Close dialog"]').click()`)
+    await window.webContents.executeJavaScript('Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))')
+    const colors = await window.webContents.executeJavaScript(`(() => {
+      const root = getComputedStyle(document.documentElement)
+      const tokens = ['--bg','--sidebar','--surface','--text','--muted','--quiet','--accent','--on-accent']
+      return Object.fromEntries(tokens.map(token => [token, root.getPropertyValue(token).trim()]))
+    })()`)
+    const light = hex => {
+      if (hex.length === 4) hex = '#' + [...hex.slice(1)].map(char => char + char).join('')
+      const rgb = hex.match(/[a-f0-9]{2}/gi).map(value => parseInt(value, 16)/255).map(value => value <= .04045 ? value/12.92 : ((value+.055)/1.055)**2.4)
+      return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
+    }
+    const contrast = (a,b) => (Math.max(light(a),light(b))+.05)/(Math.min(light(a),light(b))+.05)
+    for (const ink of ['--text','--muted','--quiet']) for (const surface of ['--bg','--surface','--sidebar']) assert.ok(contrast(colors[ink],colors[surface]) >= 4.5, `${name} ${ink} on ${surface}`)
+    assert.ok(contrast(colors['--on-accent'],colors['--accent']) >= 4.5, `${name} primary button`)
+    await fs.writeFile(path.join(__dirname, '..', 'test-results', `theme-${name.toLowerCase()}.png`), (await window.webContents.capturePage()).toPNG())
+    await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Choose color style"]').click()`)
+    await waitFor('Boolean(document.querySelector("dialog .theme-option"))')
+  }
+  for (const [width,height] of [[768,1024],[390,844]]) {
+    window.setContentSize(width,height)
+    await window.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+    assert.equal(await window.webContents.executeJavaScript('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth'), true)
+  }
+  window.setContentSize(1440,960)
+  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('dialog .theme-option')).find(button => button.textContent.includes('Graphite')).click()`)
+  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Close dialog"]').click()`)
+  for (const [label, heading] of [['MCP connections', 'MCP connections'], ['Project memory', 'Project memory'], ['CollectivIQ models', 'CollectivIQ models'], ['Settings', 'Settings']]) {
     await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.main-nav>button,.settings-link')).find(b => b.textContent.trim().startsWith(${JSON.stringify(label)}))?.click()`)
     await waitFor(`document.querySelector('h1')?.textContent === ${JSON.stringify(heading)}`)
     await window.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
     await fs.writeFile(path.join(__dirname, '..', 'test-results', `${label.toLowerCase().replaceAll(' ', '-')}.png`), (await window.webContents.capturePage()).toPNG())
   }
-  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.main-nav button')).find(b => b.textContent.trim() === 'Models & API keys').click()`)
+  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.main-nav button')).find(b => b.textContent.trim() === 'CollectivIQ models').click()`)
   await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Connect CollectivIQ').click()`)
   await waitFor('Boolean(document.querySelector("dialog[open]"))')
   await waitFor('Boolean(document.querySelector("dialog input[type=\\"password\\"]"))')
@@ -55,7 +89,11 @@ app.whenReady().then(async () => {
   assert.equal(modal.focusedInside, true)
   assert.equal(modal.password, true)
   assert.equal(modal.title, 'Connect CollectivIQ')
-  assert.doesNotMatch(await window.webContents.executeJavaScript('document.body.textContent'), /Use free models|OpenCode Zen|Free models only/)
+  assert.doesNotMatch(await window.webContents.executeJavaScript('document.body.textContent'), /Use free models|OpenCode Zen|Free models only|Use another provider|Add another provider/)
+  await window.webContents.executeJavaScript(`(() => { const element = document.querySelector('dialog input[type="password"]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(element, 'fixture-not-a-real-key'); element.dispatchEvent(new Event('input', { bubbles: true })) })()`)
+  await window.webContents.executeJavaScript(`document.querySelector('dialog form').requestSubmit()`)
+  await waitFor('Boolean(document.querySelector("dialog .inline-error"))')
+  const layoutBeforeClose = await window.webContents.executeJavaScript(`document.querySelector('dialog').getBoundingClientRect().width`)
   await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Show API key"]').click()`)
   assert.equal(await window.webContents.executeJavaScript(`Boolean(document.querySelector('dialog input[type="text"]'))`), true)
   await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Hide API key"]').click()`)
@@ -65,6 +103,7 @@ app.whenReady().then(async () => {
     await window.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
     assert.equal(await window.webContents.executeJavaScript('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth'), true)
   }
+  assert.ok(layoutBeforeClose > 0)
   await fs.writeFile(path.join(__dirname, '..', 'test-results', 'onboarding.png'), (await window.webContents.capturePage()).toPNG())
   assert.deepEqual(errors, [])
   await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Close dialog"]').click()`)

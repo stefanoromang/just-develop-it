@@ -6,12 +6,12 @@
 
 An independently designed, CollectivIQ-first desktop developer workspace with
 a left sidebar, project conversations, editable project memory, MCP controls,
-CollectivIQ models through your Developer API key, and other API-key providers.
+CollectivIQ models through your Developer API key, in a calm Mac-style console.
 
-**Version 0.5.0 · Preview** · [Downloads](https://github.com/stefanoromang/ciq-developer-terminal/releases)
+**Version 0.6.0 · Preview** · [Downloads](https://github.com/stefanoromang/ciq-developer-terminal/releases)
 · [Build and installation](#build) · [Original OpenCode source](https://github.com/anomalyco/opencode)
 
-![CIQ Developer Terminal workspace with left-side navigation and CollectivIQ branding](docs/images/workspace.png)
+![CIQ Developer Terminal 0.6.0 with a centered composer, quiet sidebar and CollectivIQ-only setup](docs/images/workspace-0.6.0.png)
 
 ## An original interface, with a credited open-source engine
 
@@ -49,7 +49,7 @@ Downloads are **unsigned**, and the macOS preview is **not notarized**.
 | macOS Intel · `mac-x64.zip` | Extract into `~/Applications` |
 
 See [download instructions](docs/DOWNLOADS.md) and
-[0.5.0 release notes](docs/RELEASE-0.5.0.md). Only download packages actually attached to a release.
+[0.6.0 release notes](docs/RELEASE-0.6.0.md). Only download packages actually attached to a release.
 
 > **Updating from 0.1.2:** 0.1.2 has no updater. Install the latest release once manually.
 > From 0.2.0 onward, CIQ checks its GitHub releases about twice a week and can
@@ -57,13 +57,15 @@ See [download instructions](docs/DOWNLOADS.md) and
 
 ## Features
 
-- **API-key access only.** Built-in keyless models are removed. Connect CollectivIQ
-  or another supported provider with your own key before using a model.
-- **Simple setup:** connect a key → open a project → choose a model. Pick models
-  directly from the composer without leaving the conversation.
-- **Bring your own provider.** Add CollectivIQ or a key-based provider
-  the bundled engine exposes by pasting a key; keys are kept in CIQ's encrypted
-  vault and injected only into the isolated engine.
+- **CollectivIQ only.** Connect your CollectivIQ Developer/Gateway key before
+  using a model. No third-party provider keys, keyless models or silent fallback.
+- **Seven color styles:** Graphite, Pearl, Midnight, Ocean, Forest, Amber and Rose.
+  Switch in Appearance; the choice persists on this computer.
+- **A quieter console:** centered composer, compact model picker, readable chat,
+  native macOS titlebar controls and official CollectivIQ logo. Inspired by Jan's
+  published app layout, not a copy of its assets or code.
+- **Simple setup:** connect CollectivIQ → open a project → choose a model. Keys
+  stay in CIQ's encrypted vault or memory and are injected only into its engine.
 - One left sidebar for projects, conversations, models, MCPs and memory.
 - **Fast project switching:** ⌘/Ctrl P, keyboard navigation, path search, pinned
   projects, sidebar filtering and a persistent project context bar.
@@ -76,7 +78,7 @@ See [download instructions](docs/DOWNLOADS.md) and
   VS Code and Windsurf. Discover local folders, select all or search/filter,
   and bring them into the sidebar. Choose folders from any other app too.
 - Keys are **saved securely by default** when OS encryption is available.
-  Provider cards distinguish saved keys from session-only connections.
+  The connection card distinguishes saved keys from session-only access.
 - Daily, weekly or manual model checks, without changing conversation models automatically.
 - Persistent local conversations and explicit, editable per-project notes.
 - Permission requests before agent tools execute.
@@ -86,9 +88,9 @@ See [download instructions](docs/DOWNLOADS.md) and
 
 ## What you need
 
-- A **CollectivIQ Developer/Gateway API key**, or an API key for another supported
-  provider. You can browse projects and existing conversations without a key,
-  but generation requires a key connected inside CIQ. Provider charges apply.
+- A **CollectivIQ Developer/Gateway API key**. Other provider keys are not accepted.
+  You can browse projects and existing conversations without a key,
+  but generation requires a key connected inside CIQ. CollectivIQ charges apply.
 - macOS, a desktop Debian/Linux environment, or Windows supported by Electron 45 and the bundled engine.
 - Local MCP commands may need separately installed runtimes. No npm, Python, Git or system-library installation happens silently.
 
@@ -151,9 +153,8 @@ The workflow in `.github/workflows/build.yml` builds native artifacts on separat
 
 ## Workflow
 
-1. Click **Connect an API key** on the setup checklist. Paste a CollectivIQ
-   Developer/Gateway key, or choose **Use another provider’s API key**.
-2. Open a project folder. In **Models & API keys**, connect/manage providers;
+1. Click **Connect CollectivIQ**. Paste your CollectivIQ Developer/Gateway key.
+2. Open a project folder. In **CollectivIQ models**, manage the connection;
    choose a model directly from the composer’s model picker.
 3. Optionally enable tools for gateway models whose catalog omits capability
    metadata, **only if your gateway supports OpenAI tool calls**. Unknown models
@@ -191,7 +192,7 @@ before you send a prompt or run a command. **⌘/Ctrl `** toggles the command pa
 
 - Conversation history persists in the isolated local OpenCode database. The visible timeline loads the latest 80 messages and can page earlier messages; this is separate from model context compaction.
 - Project memory is **explicit user-edited notes**, not an unbounded or hidden automatic memory system. Notes can be disabled per project. Enabled notes are included in that project's new model prompts.
-- Saved gateway and provider keys are encrypted through Electron `safeStorage`. macOS uses Keychain-backed protection; Windows uses DPAPI; Linux requires a secure available backend. `basic_text` is rejected. Session-only mode keeps the key in memory and requires reconnection after quitting.
+- Saved gateway keys are encrypted through Electron `safeStorage`. macOS uses Keychain-backed protection; Windows uses DPAPI; Linux requires a secure available backend. `basic_text` is rejected. Session-only mode keeps the key in memory and requires reconnection after quitting. Legacy third-party key vaults are left untouched, never loaded or injected.
 - This preview has no telemetry or cloud history sync. Prompt content, project context required by tools, and enabled notes are sent to the selected gateway model; connected remote MCP servers receive their tool inputs.
 - Filesystem, shell and MCP tool requests require explicit permission in the interface. A subprocess still runs with the current user's OS permissions: this is **not an OS filesystem sandbox**. The renderer is sandboxed.
 - The command panel executes commands you explicitly submit. It is a non-interactive shell output panel, not a PTY terminal emulator.
@@ -217,7 +218,7 @@ not every bare-metal desktop setup. Linux packages target glibc desktop systems.
 
 - Not full OpenCode parity: no diff/revert viewer, PTY emulator, file attachment UI, provider OAuth/account manager, automatic project-memory extraction, or team sync.
 - No automatic keyless fallback. Upgrades remove old keyless catalogs while retaining history and notes. Choose a key-connected replacement to continue a legacy conversation; it is never switched silently.
-- Third-party providers are connected by API key only in this preview. Providers that require browser OAuth or an external command are not offered in the provider dialog.
+- Third-party model providers are disabled. Models from multiple families may still appear through your CollectivIQ account's catalog; all model requests use its gateway.
 - Automatic updates install only releases that contain a matching platform asset and a SHA-256 checksum file. 0.1.2 users must install 0.2.0 manually once.
 - No latency, RAM, or package-size improvement over OpenCode has been established. Electron and the native engine are substantial dependencies. The frontend itself is bundled locally without remote scripts or analytics.
 - Live generation depends on your provider. Fixtures and local engine tests do not establish live provider compatibility, pricing, account entitlement, or consensus availability.

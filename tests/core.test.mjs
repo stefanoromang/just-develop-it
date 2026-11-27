@@ -1,12 +1,19 @@
-import { test } from 'node:test'
+import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import os from 'node:os'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
-const { Store, normalizeModels, normalizeEngineModels, mergeModels, modelKey, findModel, migrateState, fetchModels, shouldRefresh, engineConfig, validateMcp, memoryPrompt } = require('../electron/core.cjs')
-const temporary = () => fs.mkdtemp(path.join(process.env.TMPDIR || os.tmpdir(), 'ciq-core-test-'))
+const { Store, normalizeModels, modelKey, findModel, migrateState, fetchModels, shouldRefresh, engineConfig, validateMcp, memoryPrompt } = require('../electron/core.cjs')
+const { THEME_IDS, validateTheme } = require('../electron/appearance.cjs')
+const temporaryDirectories = []
+const temporary = async () => {
+  const directory = await fs.mkdtemp(path.join(process.env.TMPDIR || os.tmpdir(), 'ciq-core-test-'))
+  temporaryDirectories.push(directory)
+  return directory
+}
+after(() => Promise.all(temporaryDirectories.map(directory => fs.rm(directory, { recursive: true, force: true }))))
 const encryption = { isEncryptionAvailable: () => true, encryptString: value => Buffer.from(`encrypted:${value}`), decryptString: value => value.toString().slice(10) }
 
 test('catalog is dynamic, deduplicated and excludes non-chat models', () => {
@@ -104,20 +111,22 @@ test('engine config uses V2 shape, no literal secret, and explicit tools capabil
   const allowed = config.policies.filter(policy => policy.effect === 'allow').map(policy => policy.resource)
   assert.deepEqual(allowed.sort(), ['collectiviq'])
 })
-test('engine model catalog excludes built-in keyless models even when explicitly allowed', () => {
-  const payload = { data: [
-    { providerID: 'opencode', modelID: 'big-pickle', name: 'Big Pickle', type: 'chat', cost: [{ input: 0, output: 0 }], capabilities: { tools: true }, limit: { context: 200000 } },
-    { providerID: 'opencode', modelID: 'paid-model', name: 'Paid', type: 'chat', cost: [{ input: 1, output: 2 }] },
-    { providerID: 'openai', modelID: 'gpt-x', name: 'GPT X', type: 'chat', capabilities: { tools: true }, limit: { context: 200000 }, cost: [{ input: 0, output: 0 }] },
-    { providerID: 'opencode', modelID: 'image-one', name: 'Image', type: 'image' },
-  ] }
-  assert.deepEqual(normalizeEngineModels(payload), [])
-  const models = normalizeEngineModels(payload, { openai: 'OpenAI' }, ['opencode', 'openai'])
-  assert.deepEqual(models.map(model => model.id), ['gpt-x'])
-  assert.equal(models[0].provider, 'OpenAI')
-  assert.equal(models[0].tools, true)
-  assert.equal(models[0].context, 200000)
-  assert.equal('free' in models[0], false)
+test('engine configuration refuses non-CollectivIQ providers even when explicitly allowed', () => {
+  const state = { models: [
+    { providerID: 'opencode', id: 'legacy', name: 'Legacy' },
+    { providerID: 'openai', id: 'shared', name: 'External' },
+    { providerID: 'collectiviq', id: 'shared', name: 'Gateway' },
+  ], selectedModel: 'openai/shared' }
+  for (const allowed of [[], ['openai', 'opencode']]) {
+    const config = engineConfig(state, allowed)
+    assert.deepEqual(config.providers, {})
+    assert.deepEqual(config.policies, [{ action: 'provider.use', resource: '*', effect: 'deny' }])
+    assert.equal(config.model, undefined)
+  }
+  const config = engineConfig(state, ['collectiviq', 'openai', 'opencode'])
+  assert.deepEqual(Object.keys(config.providers), ['collectiviq'])
+  assert.deepEqual(config.policies.filter(policy => policy.effect === 'allow').map(policy => policy.resource), ['collectiviq'])
+  assert.equal(config.model, undefined, 'An external selection must not redirect to a gateway model with the same ID')
 })
 test('model keys are provider-qualified and legacy bare ids still resolve', () => {
   const models = [
@@ -127,7 +136,8 @@ test('model keys are provider-qualified and legacy bare ids still resolve', () =
   assert.equal(modelKey(models[1]), 'collectiviq/shared')
   assert.equal(findModel(models, 'collectiviq/shared').name, 'Shared gateway')
   assert.equal(findModel(models, 'shared').providerID, 'opencode')
-  assert.deepEqual(mergeModels([models[0]], [models[0], models[1]]).map(modelKey), ['opencode/shared', 'collectiviq/shared'])
+  assert.equal(findModel([models[1], { id: 'openai/shared', providerID: 'collectiviq' }], 'openai/shared'), null)
+  assert.equal(findModel(models, {}), null)
 })
 test('migration upgrades legacy workspaces without resetting projects or selections', () => {
   const state = {
@@ -143,26 +153,9 @@ test('migration upgrades legacy workspaces without resetting projects or selecti
   assert.equal('freeEnabled' in migrated, false)
   assert.deepEqual(migrated.providers, [])
   assert.equal(migrated.updates.autoDownload, true)
-})
-test('provider keys are encrypted, isolated from public state, and scoped per provider', async () => {
-  const root = await temporary()
-  const store = await new Store(root, encryption).load()
-  await store.setProviderKey('groq', 'groq-fixture', true)
-  await store.setProviderKey('anthropic', 'anthropic-fixture', true)
-  store.state.providers = [
-    { id: 'groq', name: 'Groq', env: ['GROQ_API_KEY'] },
-    { id: 'anthropic', name: 'Anthropic', env: ['ANTHROPIC_API_KEY'] },
-  ]
-  assert.equal(await store.getProviderKey('groq'), 'groq-fixture')
-  assert.deepEqual(await store.providerEnv(), { GROQ_API_KEY: 'groq-fixture', ANTHROPIC_API_KEY: 'anthropic-fixture' })
-  assert.equal(JSON.stringify(await store.publicState()).includes('fixture'), false)
-  const raw = await fs.readFile(store.providerVault, 'utf8')
-  assert.equal(raw.startsWith('encrypted:'), true)
-  await store.clearProviderKey('groq')
-  assert.equal(await store.getProviderKey('groq'), null)
-  assert.deepEqual(await store.providerEnv(), { ANTHROPIC_API_KEY: 'anthropic-fixture' })
-  const reloaded = await new Store(root, encryption).load()
-  assert.equal(await reloaded.getProviderKey('anthropic'), 'anthropic-fixture')
+  const namespaced = migrateState({ models: [{ id: 'openai/legacy' }], selectedModel: 'openai/legacy', projects: [{ sessions: [{ model: 'openai/legacy' }] }] })
+  assert.equal(namespaced.selectedModel, 'collectiviq/openai/legacy')
+  assert.equal(namespaced.projects[0].sessions[0].model, 'collectiviq/openai/legacy')
 })
 test('public state has no keyless access and preserves update defaults', async () => {
   const store = await new Store(await temporary(), encryption).load()
@@ -175,21 +168,16 @@ test('public state has no keyless access and preserves update defaults', async (
   assert.equal(state.updates.autoDownload, true)
   assert.equal(state.updates.intervalDays, undefined)
 })
-test('provider vault survives restart, distinguishes session keys, and preserves corrupt data', async () => {
+test('all seven themes validate, migrate safely, and persist through restart', async () => {
+  assert.deepEqual(THEME_IDS, ['graphite', 'pearl', 'midnight', 'ocean', 'forest', 'amber', 'rose'])
+  for (const invalid of ['', 'system', 'dark', '__proto__', {}, null, 1]) assert.throws(() => validateTheme(invalid), /appearance theme/)
+  assert.equal(migrateState({ theme: 'invalid' }).theme, 'graphite')
+  assert.equal(migrateState({}).theme, 'graphite')
   const root = await temporary()
   const store = await new Store(root, encryption).load()
-  store.state.providers = [{ id: 'groq', name: 'Groq', env: ['GROQ_API_KEY'] }]
-  await store.setProviderKey('groq', 'saved-key-fixture', true)
-  await store.save()
-  const restored = await new Store(root, encryption).load()
-  assert.equal(await restored.getProviderKey('groq'), 'saved-key-fixture')
-  assert.equal((await restored.publicState()).providers[0].credentialStatus, 'saved')
-  await restored.setProviderKey('groq', 'session-key-fixture', false)
-  assert.equal((await restored.publicState()).providers[0].credentialStatus, 'session')
-  assert.equal(await (await new Store(root, encryption).load()).getProviderKey('groq'), null)
-  await fs.writeFile(store.providerVault, 'corrupt vault bytes')
-  const broken = await new Store(root, encryption).load()
-  await assert.rejects(broken.setProviderKey('groq', 'replacement-fixture', true), /not been overwritten/)
-  await assert.rejects(broken.setProviderKey('groq', 'replacement-fixture', true), /not been overwritten/)
-  assert.equal(await fs.readFile(store.providerVault, 'utf8'), 'corrupt vault bytes')
+  for (const theme of THEME_IDS) {
+    store.state.theme = validateTheme(theme)
+    await store.save()
+    assert.equal((await (await new Store(root, encryption).load()).publicState()).theme, theme)
+  }
 })

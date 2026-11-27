@@ -15,7 +15,7 @@ Kind: software — an installed developer workspace, not a marketing landing pag
 
 Electron with sandboxed renderer + narrowly scoped preload IPC. React is bundled locally; no remote renderer scripts or analytics. Pinned, MIT-licensed OpenCode 2.2.6 engine runs as an owned child process, with an app-specific config/data/cache/state tree. Never alter the installed OpenCode app or its configuration. Keep model credentials in Electron safeStorage and never send them to the renderer after saving. Reject Linux's insecure basic_text fallback; offer session-only credentials instead.
 
-A CollectivIQ Developer/Gateway key or another supported provider API key is required for model use. No built-in keyless models or fallback. Endpoint: https://api.prod.collectiviq.ai/v1. GET /models is authoritative; no fabricated model catalog or Best of the Best capability. Standard keys are a distinct platform API and not assumed compatible.
+A CollectivIQ Developer/Gateway key is required for model use. No other model providers, built-in keyless models or fallback. Endpoint: https://api.prod.collectiviq.ai/v1. GET /models is authoritative; no fabricated model catalog or Best of the Best capability. Standard keys are a distinct platform API and not assumed compatible.
 
 Model refresh: manual, daily or weekly while the app is open, plus catch-up on next launch. Never silently switch an existing conversation's model. Persistent project notes are explicit and editable, scoped to the project, and sent only with that project's prompts.
 
@@ -37,6 +37,14 @@ Model refresh: manual, daily or weekly while the app is open, plus catch-up on n
   guard so canceling quit never shuts down the engine first.
 - Preserve official brand assets and existing workflows. No speculative PTY,
   cloud sync, account system or dependency upgrade is included.
+
+## 0.6.0 visual direction
+
+Jan-inspired quiet console, not a landing-page hero: one sidebar, open chat canvas,
+centered composer, compact model selector, real macOS controls. Full evidence and
+boundaries in `docs/DESIGN-0.6.0.md`. Seven semantic-token color styles persist
+through native settings. Third-party model provider UI, IPC and credential loading
+are removed; legacy vault files remain untouched. MCP tools stay independent.
 
 ## Validation boundary
 

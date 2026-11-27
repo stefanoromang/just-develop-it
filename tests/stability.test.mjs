@@ -37,11 +37,12 @@ test('locked credentials do not block local engine startup or project history', 
   t.after(() => fs.rm(root, { recursive: true, force: true }))
   const store = await new Store(root, { isEncryptionAvailable: () => true, decryptString() { throw new Error('locked') } }).load()
   await fs.writeFile(store.vault, 'locked gateway')
-  await fs.writeFile(store.providerVault, 'locked providers')
+  const providerVault = path.join(root, 'provider-keys.bin')
+  await fs.writeFile(providerVault, 'locked providers')
   store.state.providers = [{ id: 'groq', name: 'Groq', env: ['GROQ_API_KEY'] }]
   const state = await store.publicState()
   assert.equal(state.connected, false)
-  assert.equal(state.providers[0].credentialStatus, 'unavailable')
+  assert.equal(state.providers[0].credentialStatus, 'disabled')
   assert.match(state.credentialError, /could not be unlocked/)
   const engine = new Engine(store)
   try {
@@ -49,6 +50,7 @@ test('locked credentials do not block local engine startup or project history', 
     assert.equal(one.pid, two.pid)
     assert.equal(engine.status, 'ready')
     assert.equal(await fs.readFile(store.vault, 'utf8'), 'locked gateway')
+    assert.equal(await fs.readFile(providerVault, 'utf8'), 'locked providers')
   } finally { await engine.stop() }
 })
 

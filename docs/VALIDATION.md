@@ -1,5 +1,39 @@
 # Validation
 
+## 0.6.0 — console redesign, seven themes, CollectivIQ only (November 26, 2026)
+
+- REA captured Jan's public site and confirmed the declared hero wait. Its
+  published app screenshot was visually inspected as a reference. Scope, Evidence
+  IDs, failed ambiguous waits and limitations are retained in `DESIGN-0.6.0.md`.
+  No installed Jan application, paid provider or account was inspected.
+- TypeScript/Vite production build and **53 unit/engine/fixture tests pass** locally.
+  Tests include all seven theme IDs and native persistence, semantic-token
+  coverage, CollectivIQ-only policy despite caller-supplied provider IDs, legacy
+  session identity preservation and untouched/unread third-party vault bytes.
+- Electron desktop checks switch all seven themes, verify selected states and
+  normal/muted/quiet text against canvas/sidebar/surface at >=4.5:1, plus primary
+  button text at >=4.5:1. Responsive workspace and key/import/appearance dialogs
+  are checked through 390px. This is targeted testing, not WCAG certification.
+- Native IPC rejects all removed `provider.*` routes, checks exact gateway key
+  use, catalog failure preservation, model restrictions, actual theme persistence
+  and invalid-theme rejection. MCP sign-in is separately checked to remain scoped
+  to an MCP integration. No real key or external OAuth was used.
+- Saved history opens/reopens; model/project switching, draft isolation, final
+  command output, engine restart and native close/cancel behavior pass locally.
+- Packaged macOS arm64 0.6.0 is built in `release/0.6.0/` without replacing the
+  finished 0.4.0/0.5.0 outputs. Actual launch reports renderer ready, sandbox on,
+  OpenCode 2.2.6 and zero models without a key. Packaged native IPC, saved-history
+  and workflow tests pass. One launch/verify/shutdown run took 2,400 ms.
+- ZIP SHA-256: `48d10fffea5d4f0c16f5791976a9c0931e6aca1d5a987af2b3cc9fc59a16982f`.
+- Runtime `npm audit --omit=dev` reports zero vulnerabilities; six moderate
+  electron-builder/minimatch-chain build-tool findings remain. No forced downgrade.
+- The command panel remains an output panel, not a PTY. No benchmark superiority,
+  live gateway generation, notarization or native Windows/Linux execution for
+  0.6.0 is established by these Mac checks. Cross-platform release gates remain.
+
+Earlier validation sections are historical and include removed third-party model
+setup; the current release allows only CollectivIQ Developer/Gateway keys.
+
 ## 0.5.0 — API-key-only workspace, November 25, 2026
 
 - TypeScript/Vite build and **52 unit/engine/fixture tests pass** locally on macOS

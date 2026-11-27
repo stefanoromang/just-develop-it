@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ArrowRight, Eye, EyeSlash, Key, ShieldCheck } from '@phosphor-icons/react'
+import { ArrowRight, Eye, EyeSlash, ShieldCheck } from '@phosphor-icons/react'
 import { Mark, Modal } from './components'
 import { errorMessage } from './errors'
 import type { Workspace } from './types'
 
-export function KeyOnboarding({ state, close, connect, otherProvider }: { state: Workspace; close: () => void; connect: (payload: Record<string, unknown>) => Promise<void>; otherProvider: () => void }) {
+export function KeyOnboarding({ state, close, connect }: { state: Workspace; close: () => void; connect: (payload: Record<string, unknown>) => Promise<void> }) {
   const [key, setKey] = useState(''), [remember, setRemember] = useState(state.secureStorage)
   const [tools, setTools] = useState(state.toolsConfirmed), [showKey, setShowKey] = useState(false)
   const [error, setError] = useState(''), [working, setWorking] = useState(false)
@@ -23,8 +23,8 @@ export function KeyOnboarding({ state, close, connect, otherProvider }: { state:
       <details className="mcp-advanced"><summary>Advanced · coding tool compatibility</summary><label className="checkbox-row tools-consent"><input type="checkbox" disabled={working} checked={tools} onChange={event => setTools(event.target.checked)} /><span>Enable tools when the gateway does not declare support<small>Only enable if your gateway supports OpenAI tool calls. Declared chat-only models stay chat-only.</small></span></label></details>
       {error && <p className="inline-error" role="alert">{error}</p>}
       <button className="button primary connect-button" disabled={working || !key.trim()}>{working ? 'Checking key & loading models…' : 'Connect & load models'}<ArrowRight size={17} /></button>
-      <p className="key-help">Model usage is billed by your provider. No built-in keyless model access.</p>
+      <p className="key-help">Only CollectivIQ Developer API keys are accepted. Model access and billing follow your CollectivIQ account.</p>
     </form>
-    <div className="credential-alternatives"><button className="button" disabled={working} onClick={otherProvider}><Key size={16} />Use another provider’s API key</button><button className="text-button" disabled={working} onClick={close}>Set up later</button></div>
+    <div className="credential-alternatives"><ShieldCheck size={16} /><span>Your key stays on this computer.</span><button className="text-button" disabled={working} onClick={close}>Set up later</button></div>
   </Modal>
 }

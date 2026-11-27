@@ -8,8 +8,8 @@ const state = {
   ], activeProjectID: 'alpha', connected: true, secureStorage: false,
   models: [{ id: 'fixture', providerID: 'collectiviq', provider: 'CollectivIQ', name: 'Fixture', tools: true, context: null }],
   selectedModel: 'collectiviq/fixture', cadence: 'manual', lastRefresh: 1, toolsConfirmed: false, mcps: [],
-  gateway: '', modelsAvailable: true, providers: [],
-  updates: { currentVersion: '0.5.0-test', lastCheck: 1, intervalDays: 3.5, skippedVersion: '', autoDownload: false,
+  gateway: '', modelsAvailable: true, theme: sessionStorage.getItem('fixture-theme') || 'graphite',
+  updates: { currentVersion: '0.6.0-test', lastCheck: 1, intervalDays: 3.5, skippedVersion: '', autoDownload: false,
     downloading: false, progress: 0, ready: false, installing: false, error: '', downloaded: null, latest: null },
 }
 let reads = 0
@@ -19,7 +19,8 @@ contextBridge.exposeInMainWorld('ciq', {
     if (command === 'state') return state
     if (command === 'workspace.guard') { guarded = payload.dirty === true; return }
     if (command === 'test.guard') return guarded
-    if (command === 'project.select') state.activeProjectID = payload.projectID
+    if (command === 'settings.save') { if (payload.theme) { state.theme = payload.theme; sessionStorage.setItem('fixture-theme', payload.theme) } }
+    else if (command === 'project.select') state.activeProjectID = payload.projectID
     else if (command === 'project.pin') state.projects.find(project => project.id === payload.projectID).pinned = payload.pinned
     else if (command === 'session.select') state.projects.find(project => project.id === payload.projectID).activeSessionID = payload.sessionID
     else if (command === 'session.model') state.projects.find(project => project.id === payload.projectID).sessions.find(session => session.id === payload.sessionID).model = payload.model
