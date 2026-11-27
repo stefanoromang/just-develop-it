@@ -14,8 +14,9 @@ const {
   CHECK_INTERVAL, isUpdateCheckDue, checkForUpdate, downloadUpdate, installUpdate, macBundlePath, verifyDownloaded,
 } = require('./updates.cjs')
 
-app.setName('CIQ Developer Terminal')
+app.setName('CollectivIQ Just Develop it')
 // Never share OpenCode's user data, credentials or service.
+// Keep the original data location across the product rename; no database/key move.
 const userDirectory = process.env.CIQ_TEST_USER_DATA || path.join(app.getPath('appData'), 'CIQ Developer Terminal')
 app.setPath('userData', userDirectory)
 let store, engine, window, quitting = false, refreshTimer, refreshInFlight
@@ -476,8 +477,8 @@ async function action(command, p = {}) {
 
 async function createWindow() {
   window = new BrowserWindow({
-    title: 'CIQ Developer Terminal', width: 1380, height: 920, minWidth: 760, minHeight: 600,
-    backgroundColor: '#0b0e15',
+    title: 'CollectivIQ Just Develop it', width: 1380, height: 920, minWidth: 760, minHeight: 600,
+    backgroundColor: '#000000',
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 20 } } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true },
     icon: path.join(__dirname, '..', 'assets', 'icon.png'), show: false,
@@ -528,7 +529,7 @@ else {
       return action(command, payload)
     })
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { label: 'CIQ Developer Terminal', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'quit' }] },
+      { label: 'CollectivIQ Just Develop it', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'quit' }] },
       { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
       { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] },
       { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] },

@@ -2,7 +2,6 @@ const fs = require('node:fs/promises')
 const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { validateMcp } = require('./mcp.cjs')
-const { THEME_IDS } = require('./appearance.cjs')
 
 const GATEWAY = 'https://api.prod.collectiviq.ai/v1'
 const intervals = { daily: 86_400_000, weekly: 604_800_000, manual: Infinity }
@@ -127,7 +126,7 @@ function migrateState(state) {
     ? state.providers.filter(provider => provider && typeof provider.id === 'string' && provider.id && !['opencode', 'collectiviq'].includes(provider.id))
       .map(provider => ({ id: provider.id, name: typeof provider.name === 'string' ? provider.name : provider.id, disabled: true }))
     : []
-  state.theme = THEME_IDS.includes(state.theme) ? state.theme : 'graphite'
+  state.theme = 'black'
   state.updates = {
     lastCheck: 0, latest: null, skippedVersion: '', autoDownload: true,
     ...(state.updates && typeof state.updates === 'object' ? state.updates : {}),
@@ -155,7 +154,7 @@ class Store {
     this.runtime = { version: '', update: {} }
     this.state = {
       version: 1, projects: [], models: [], mcps: [], cadence: 'daily', selectedModel: '',
-      lastRefresh: 0, toolsConfirmed: false, providers: [], theme: 'graphite',
+      lastRefresh: 0, toolsConfirmed: false, providers: [], theme: 'black',
       updates: { lastCheck: 0, latest: null, skippedVersion: '', autoDownload: true },
     }
   }

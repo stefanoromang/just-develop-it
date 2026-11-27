@@ -1,5 +1,44 @@
 # Validation
 
+## 0.7.0 — CollectivIQ Just Develop it (November 26, 2026)
+
+- User-facing title, package names, update asset matching and GitHub repository
+  are renamed. The original app ID and `CIQ Developer Terminal` data directory
+  are preserved for credentials/history continuity; tests assert that boundary.
+- Supplied `Downloads/CIQ for Dev.jpeg` is copied to a relative project asset,
+  centered in the console and verified loaded at responsive widths. Black is the
+  only theme; native settings reject former theme IDs and migrate saved choices.
+- The old About/creator/engine panel and links are absent. Free-to-use wording
+  distinguishes app access from separately billed API usage; required component
+  notices stay bundled. Tests cover both the UI removal and notice inclusion.
+- **56 unit/engine/fixture tests pass**, as do desktop/native/history/workflow
+  checks locally on macOS arm64. No real key or paid request used.
+- The actual renamed Mac package starts, reports sandbox/renderer ready, zero
+  models without a key and engine 2.2.6; packaged native IPC checks pass. One
+  launch/verify/shutdown run took 2,221 ms (not a benchmark).
+- Windows cross-build produces a portable EXE. Static PE resource inspection
+  verifies `asInvoker` in both the portable wrapper and actual app executable.
+  Bundled app metadata, developer logo, component notices and Windows x64 engine
+  are present. Linux package inspection confirms the ELF launcher, executable
+  permission and Linux x64 engine. `scripts/inspect-portable.cjs` preserves this
+  reproducible static check; it explicitly does not establish native launch.
+- Native Windows/Linux CI is blocked: manual workflow dispatch returned HTTP 422,
+  **Actions has been disabled for this user**. Cross-built previews must not be
+  represented as natively tested. The complete native release gate stays enabled.
+- The current Mac app is installed at
+  `~/Applications/CollectivIQ Just Develop it.app`, version 0.7.0, with the original
+  bundle ID. The former installed 0.3.2 app is preserved at
+  `~/Applications/.ciq-backups/before-just-develop-it-20261126-230656/CIQ Developer Terminal.app`.
+  Installation used a user-owned folder with no administrator request; the
+  original user-data directory and credential files were not moved or deleted.
+- The installed app passes the real executable launch/renderer/sandbox/engine
+  check; one run took 2,426 ms. GitHub repository and session title are renamed,
+  the remote points at `stefanoromang/collectiviq-just-develop-it`, and the local
+  project is `~/Documents/CollectivIQ - Just Develop it`.
+
+Historical sections below refer to previous names, multicolor styles and releases;
+they do not override the current product name, black-only UI or gateway-only access.
+
 ## 0.6.0 — console redesign, seven themes, CollectivIQ only (November 26, 2026)
 
 - REA captured Jan's public site and confirmed the declared hero wait. Its

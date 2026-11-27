@@ -1,6 +1,6 @@
 # Third-party notices
 
-CIQ Developer Terminal's original application interface is created by
+The original CollectivIQ Just Develop it application interface is created by
 **Stefano Roman Gunness**. Upstream work is credited below; this attribution
 does not transfer ownership of third-party code, fonts or trademarks.
 

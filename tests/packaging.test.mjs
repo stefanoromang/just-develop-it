@@ -11,6 +11,29 @@ test('Windows installers and portable launch stay at user privilege level', asyn
   assert.notEqual(build.nsis.artifactName, build.portable.artifactName)
   assert.match(build.nsis.artifactName, /setup\.exe$/)
   assert.match(build.portable.artifactName, /portable\.exe$/)
+  const { scripts } = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.match(scripts['package:win:portable'], /--win portable --x64/)
+})
+
+test('free app usage is explicit while required distribution notices remain bundled', async () => {
+  const terms = await fs.readFile(new URL('../LICENSE', import.meta.url), 'utf8')
+  assert.match(terms, /run the application at no charge for personal or/)
+  assert.match(terms, /prior written/)
+  assert.match(terms, /personal backup/)
+  const { build } = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.ok(build.files.includes('THIRD-PARTY-NOTICES.md'))
+  assert.ok(build.files.includes('assets/licenses/**'))
+})
+
+test('product rename keeps data and application identity while branding all downloads', async () => {
+  const manifest = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.equal(manifest.productName, 'CollectivIQ Just Develop it')
+  assert.equal(manifest.build.productName, manifest.productName)
+  assert.equal(manifest.build.appId, 'ai.collectiviq.developer-terminal')
+  for (const target of ['mac', 'linux', 'portable', 'nsis']) assert.match(manifest.build[target].artifactName, /^CollectivIQ-Just-Develop-it-/)
+  const main = await fs.readFile(new URL('../electron/main.cjs', import.meta.url), 'utf8')
+  assert.match(main, /app\.setName\('CollectivIQ Just Develop it'\)/)
+  assert.match(main, /path\.join\(app\.getPath\('appData'\), 'CIQ Developer Terminal'\)/)
 })
 
 test('Linux download is extractable without a root package manager', async () => {
@@ -34,4 +57,6 @@ test('every release requires both Mac architectures, Windows user packages, Ubun
   for (const artifact of ['mac-arm64.zip', 'mac-x64.zip', 'windows-x64-setup.exe', 'windows-x64-portable.exe', 'linux-x64.tar.gz']) assert.ok(workflow.includes(artifact))
   assert.match(workflow, /\/currentuser/)
   assert.match(workflow, /tests\/workflow-smoke\.cjs/)
+  assert.match(workflow, /scripts\/inspect-portable\.cjs release\/win-unpacked windows/)
+  assert.match(workflow, /scripts\/inspect-portable\.cjs release\/linux-unpacked linux/)
 })

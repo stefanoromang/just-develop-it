@@ -60,6 +60,16 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
       - name: Resolve packaged resources
         run: node scripts/find-resources.mjs
+      - name: Inspect Windows portable privilege manifests and bundled engine
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $portable = Get-ChildItem release/*-portable.exe | Select-Object -First 1
+          node scripts/inspect-portable.cjs release/win-unpacked windows $portable.FullName
+          if ($LASTEXITCODE -ne 0) { throw 'Portable privilege or package check failed' }
+      - name: Inspect Linux portable launcher and bundled engine
+        if: runner.os == 'Linux'
+        run: node scripts/inspect-portable.cjs release/linux-unpacked linux
       - name: Verify packaged engine and native app
         if: runner.os != 'Linux'
         run: |
@@ -80,7 +90,7 @@ jobs:
         run: node scripts/smoke-launch.mjs "${{ env.CIQ_PACKAGE_EXECUTABLE }}"
       - name: Launch actual Windows package
         if: runner.os == 'Windows'
-        run: node scripts/smoke-launch.mjs "release/win-unpacked/CIQ Developer Terminal.exe"
+        run: node scripts/smoke-launch.mjs "release/win-unpacked/CollectivIQ Just Develop it.exe"
       - name: Verify Windows per-user installer
         if: runner.os == 'Windows'
         shell: pwsh
@@ -89,7 +99,7 @@ jobs:
           $destination = Join-Path $env:LOCALAPPDATA 'CIQ-Installer-Smoke'
           $process = Start-Process $setup.FullName -ArgumentList '/S', '/currentuser', "/D=$destination" -Wait -PassThru
           if ($process.ExitCode -ne 0) { throw "Installer exited $($process.ExitCode)" }
-          if (!(Test-Path "$destination/CIQ Developer Terminal.exe")) { throw 'Per-user executable not installed' }
+          if (!(Test-Path "$destination/CollectivIQ Just Develop it.exe")) { throw 'Per-user executable not installed' }
           $env:CIQ_PACKAGE_RESOURCES = "$destination/resources"
           $env:CIQ_PACKAGE_APP_ROOT = "$destination/resources/app.asar"
           npx electron scripts/verify-package.cjs
@@ -100,7 +110,7 @@ jobs:
         run: node scripts/checksums.mjs
       - uses: actions/upload-artifact@v4
         with:
-          name: ciq-developer-terminal-${{ runner.os }}-${{ runner.arch }}
+          name: collectiviq-just-develop-it-${{ runner.os }}-${{ runner.arch }}
           path: |
             release/*.zip
             release/*.tar.gz
@@ -126,7 +136,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
-          name: ciq-developer-terminal-Linux-X64
+          name: collectiviq-just-develop-it-Linux-X64
           path: release
       - name: Build Debian desktop validation image
         run: docker build --build-arg DEBIAN_VERSION=${{ matrix.version }} -f tests/debian/Dockerfile -t ciq-debian-test .
@@ -145,14 +155,14 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@v4
         with:
-          name: ciq-developer-terminal-Linux-X64
+          name: collectiviq-just-develop-it-Linux-X64
           path: release
       - name: Validate portable download on Ubuntu 24.04 as a normal user
         run: |
           set -euo pipefail
           test "$(id -u)" != 0
           mkdir ubuntu-package
-          tar -xzf release/CIQ-Developer-Terminal-*-linux-x64.tar.gz -C ubuntu-package
+          tar -xzf release/CollectivIQ-Just-Develop-it-*-linux-x64.tar.gz -C ubuntu-package
           executable="$(find ubuntu-package -type f -name ciq-developer-terminal -print -quit)"
           test -n "$executable"
           dbus-run-session -- xvfb-run -a node scripts/smoke-launch.mjs "$executable"
@@ -166,7 +176,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: ciq-developer-terminal-*
+          pattern: collectiviq-just-develop-it-*
           path: release
           merge-multiple: true
       - name: Verify checksums and publish release
@@ -178,9 +188,9 @@ jobs:
           cd release
           cat SHA256SUMS-*.txt > SHA256SUMS.txt
           sha256sum --check SHA256SUMS.txt
-          for asset in "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-mac-arm64.zip" "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-mac-x64.zip" "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-windows-x64-setup.exe" "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-windows-x64-portable.exe" "CIQ-Developer-Terminal-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"; do
+          for asset in "CollectivIQ-Just-Develop-it-${GITHUB_REF_NAME#v}-mac-arm64.zip" "CollectivIQ-Just-Develop-it-${GITHUB_REF_NAME#v}-mac-x64.zip" "CollectivIQ-Just-Develop-it-${GITHUB_REF_NAME#v}-windows-x64-setup.exe" "CollectivIQ-Just-Develop-it-${GITHUB_REF_NAME#v}-windows-x64-portable.exe" "CollectivIQ-Just-Develop-it-${GITHUB_REF_NAME#v}-linux-x64.tar.gz"; do
             test -s "$asset"
           done
           cd ..
           version="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" release/*.zip release/*.tar.gz release/*.exe release/SHA256SUMS*.txt --verify-tag --title "CIQ Developer Terminal $version" --notes-file "docs/RELEASE-$version.md" --latest
+          gh release create "$GITHUB_REF_NAME" release/*.zip release/*.tar.gz release/*.exe release/SHA256SUMS*.txt --verify-tag --title "CollectivIQ Just Develop it $version" --notes-file "docs/RELEASE-$version.md" --latest

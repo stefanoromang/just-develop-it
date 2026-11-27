@@ -3,7 +3,7 @@ import path from 'node:path'
 
 // Locate the packaged app.asar regardless of the runner architecture or
 // electron-builder's platform output directory naming.
-const root = path.join(process.cwd(), 'release')
+const root = path.resolve(process.argv[2] || 'release')
 const found = []
 function walk(directory, depth) {
   if (depth > 5 || !fs.existsSync(directory)) return
@@ -22,8 +22,8 @@ if (!asar) {
 }
 const resources = path.dirname(asar)
 const executable = process.platform === 'darwin'
-  ? path.join(path.dirname(resources), 'MacOS', 'CIQ Developer Terminal')
-  : path.join(path.dirname(resources), process.platform === 'win32' ? 'CIQ Developer Terminal.exe' : 'ciq-developer-terminal')
+  ? path.join(path.dirname(resources), 'MacOS', 'CollectivIQ Just Develop it')
+  : path.join(path.dirname(resources), process.platform === 'win32' ? 'CollectivIQ Just Develop it.exe' : 'ciq-developer-terminal')
 if (!fs.existsSync(executable)) throw new Error(`Packaged executable not found: ${executable}`)
 const output = { CIQ_PACKAGE_RESOURCES: resources, CIQ_PACKAGE_APP_ROOT: asar, CIQ_PACKAGE_EXECUTABLE: executable }
 for (const [name, value] of Object.entries(output)) {

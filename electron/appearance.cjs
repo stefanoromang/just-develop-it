@@ -1,4 +1,4 @@
-const THEME_IDS = Object.freeze(['graphite', 'pearl', 'midnight', 'ocean', 'forest', 'amber', 'rose'])
+const THEME_IDS = Object.freeze(['black'])
 
 function validateTheme(theme) {
   if (!THEME_IDS.includes(theme)) throw new Error('Choose a supported appearance theme.')

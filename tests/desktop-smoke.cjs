@@ -25,6 +25,9 @@ app.whenReady().then(async () => {
     throw new Error(`Timed out: ${expression}`)
   }
   await waitFor('Boolean(document.querySelector("h1"))')
+  await waitFor('Boolean(document.querySelector(".developer-logo")?.complete && document.querySelector(".developer-logo")?.naturalWidth)')
+  assert.equal(await window.webContents.executeJavaScript(`Boolean(document.querySelector('.theme-picker,.appearance-link,[aria-label="Choose color style"]'))`), false)
+  assert.equal(await window.webContents.executeJavaScript(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()`), '#000000')
   const screenshots = []
   for (const [width, height] of [[1440, 960], [1024, 800], [768, 1024], [390, 844]]) {
     window.setContentSize(width, height)
@@ -41,46 +44,19 @@ app.whenReady().then(async () => {
   }
   window.setContentSize(1440, 960)
   await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Open sidebar"]')?.click()`)
-  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Choose color style"]').click()`)
-  await waitFor('document.querySelectorAll("dialog .theme-option").length === 7')
-  const themeNames = ['Graphite', 'Pearl', 'Midnight', 'Ocean', 'Forest', 'Amber', 'Rose']
-  for (const name of themeNames) {
-    await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('dialog .theme-option')).find(button => button.querySelector('.theme-option-title').textContent === ${JSON.stringify(name)}).click()`)
-    await waitFor(`document.documentElement.dataset.theme === ${JSON.stringify(name.toLowerCase())}`)
-    assert.equal(await window.webContents.executeJavaScript('document.querySelectorAll("dialog .theme-option[aria-pressed=true]").length'), 1)
-    await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Close dialog"]').click()`)
-    await window.webContents.executeJavaScript('Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))')
-    const colors = await window.webContents.executeJavaScript(`(() => {
-      const root = getComputedStyle(document.documentElement)
-      const tokens = ['--bg','--sidebar','--surface','--text','--muted','--quiet','--accent','--on-accent']
-      return Object.fromEntries(tokens.map(token => [token, root.getPropertyValue(token).trim()]))
-    })()`)
-    const light = hex => {
-      if (hex.length === 4) hex = '#' + [...hex.slice(1)].map(char => char + char).join('')
-      const rgb = hex.match(/[a-f0-9]{2}/gi).map(value => parseInt(value, 16)/255).map(value => value <= .04045 ? value/12.92 : ((value+.055)/1.055)**2.4)
-      return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
-    }
-    const contrast = (a,b) => (Math.max(light(a),light(b))+.05)/(Math.min(light(a),light(b))+.05)
-    for (const ink of ['--text','--muted','--quiet']) for (const surface of ['--bg','--surface','--sidebar']) assert.ok(contrast(colors[ink],colors[surface]) >= 4.5, `${name} ${ink} on ${surface}`)
-    assert.ok(contrast(colors['--on-accent'],colors['--accent']) >= 4.5, `${name} primary button`)
-    await fs.writeFile(path.join(__dirname, '..', 'test-results', `theme-${name.toLowerCase()}.png`), (await window.webContents.capturePage()).toPNG())
-    await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Choose color style"]').click()`)
-    await waitFor('Boolean(document.querySelector("dialog .theme-option"))')
-  }
-  for (const [width,height] of [[768,1024],[390,844]]) {
-    window.setContentSize(width,height)
-    await window.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
-    assert.equal(await window.webContents.executeJavaScript('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth'), true)
-  }
-  window.setContentSize(1440,960)
-  await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('dialog .theme-option')).find(button => button.textContent.includes('Graphite')).click()`)
-  await window.webContents.executeJavaScript(`document.querySelector('[aria-label="Close dialog"]').click()`)
+  const logoLayout = await window.webContents.executeJavaScript(`(() => { const image=document.querySelector('.developer-logo').getBoundingClientRect(); const canvas=document.querySelector('.chat-stage').getBoundingClientRect(); return {center: image.x+image.width/2, canvas: canvas.x+canvas.width/2} })()`)
+  assert.ok(Math.abs(logoLayout.center-logoLayout.canvas)<2, 'Developer logo must be centered in the console')
   for (const [label, heading] of [['MCP connections', 'MCP connections'], ['Project memory', 'Project memory'], ['CollectivIQ models', 'CollectivIQ models'], ['Settings', 'Settings']]) {
     await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.main-nav>button,.settings-link')).find(b => b.textContent.trim().startsWith(${JSON.stringify(label)}))?.click()`)
     await waitFor(`document.querySelector('h1')?.textContent === ${JSON.stringify(heading)}`)
     await window.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
     await fs.writeFile(path.join(__dirname, '..', 'test-results', `${label.toLowerCase().replaceAll(' ', '-')}.png`), (await window.webContents.capturePage()).toPNG())
   }
+  const settingsText = await window.webContents.executeJavaScript(`document.querySelector('.settings-page').textContent`)
+  assert.match(settingsText, /Free to use\. Built for your workflow\./)
+  assert.match(settingsText, /CollectivIQ model usage is billed separately/)
+  assert.doesNotMatch(settingsText, /Created by|MIT-licensed|OpenCode documentation|OpenCode source|Project source|Free models come from/)
+  assert.equal(await window.webContents.executeJavaScript('document.querySelector(".about-ciq") === null'), true)
   await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.main-nav button')).find(b => b.textContent.trim() === 'CollectivIQ models').click()`)
   await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Connect CollectivIQ').click()`)
   await waitFor('Boolean(document.querySelector("dialog[open]"))')

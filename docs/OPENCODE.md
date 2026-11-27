@@ -1,6 +1,6 @@
 # Where to read and obtain the original OpenCode
 
-CIQ Developer Terminal is an **independent application interface created by
+CollectivIQ Just Develop it is an **independent application interface created by
 Stefano Roman Gunness**. It uses the **OpenCode 2.2.6 engine**, rather than
 claiming to have invented that engine.
 
@@ -22,13 +22,13 @@ git clone https://github.com/anomalyco/opencode.git
 
 Follow that repository's instructions to build or install OpenCode itself.
 Its current default branch may differ from the specific **2.2.6** package
-pinned by CIQ Developer Terminal.
+pinned by CollectivIQ Just Develop it.
 
 ## What Stefano's application adds
 
 - A separately implemented desktop interface with a left-side workspace.
 - CollectivIQ-only model access, an API-derived catalog, inline model picker,
-  quiet console layout and seven locally persisted color styles.
+  black console layout and a centered CollectivIQ for Developers logo.
 - Encrypted key persistence and saved/session-only connection status.
 - Project/conversation organization and explicit local project notes.
 - Bulk import of local project folders from Claude Code, Codex, Cursor,

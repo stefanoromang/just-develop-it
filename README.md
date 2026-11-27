@@ -1,38 +1,27 @@
-# CIQ Developer Terminal
+# CollectivIQ Just Develop it
 
-### Created by Stefano Roman Gunness
+**Free to use. Built for your workflow.**
 
-**Your code. Your context. Your choice of AI.**
+**Big idea? Small fix? Just develop it.**
 
-An independently designed, CollectivIQ-first desktop developer workspace with
-a left sidebar, project conversations, editable project memory, MCP controls,
-CollectivIQ models through your Developer API key, in a calm Mac-style console.
+Bring your CollectivIQ API key, pick a project, and turn “what if?” into working
+code. A clean black console keeps your conversations, project notes and MCP tools
+together—without the clutter. Your code. Your context. Your next good idea.
 
-**Version 0.6.0 · Preview** · [Downloads](https://github.com/stefanoromang/ciq-developer-terminal/releases)
-· [Build and installation](#build) · [Original OpenCode source](https://github.com/anomalyco/opencode)
+Use the app at no cost, for personal or business work. Reusing, modifying or
+redistributing the original app or its design requires permission. CollectivIQ
+API usage is separate and follows your account's pricing and quotas.
 
-![CIQ Developer Terminal 0.6.0 with a centered composer, quiet sidebar and CollectivIQ-only setup](docs/images/workspace-0.6.0.png)
+**Quick start:** connect CollectivIQ → open a folder → choose a model → build.
 
-## An original interface, with a credited open-source engine
+**Version 0.7.0** · [Downloads](https://github.com/stefanoromang/collectiviq-just-develop-it/releases)
+· [Build and installation](#build)
 
-The CIQ application interface and workflow are created for **Stefano Roman
-Gunness**. The underlying coding engine is **[OpenCode 2.2.6](https://www.npmjs.com/package/@opencode/cli/v/2.2.6)**,
-used under its **MIT license**. This is not a claim that the OpenCode engine
-was originally written by Stefano, and it is not a full source fork or a
-feature-parity release.
-
-**Want to read or get a copy of OpenCode itself?**
-
-- [Read / download the original OpenCode repository](https://github.com/anomalyco/opencode)
-- [Read the official V2 documentation](https://opencode.ai/v2/docs/)
-- [Read its MIT license](assets/licenses/OpenCode-MIT.txt)
-- [How CIQ uses OpenCode and what this application adds](docs/OPENCODE.md)
-
-This is an independent project, not an official OpenCode or CollectivIQ distribution.
+![CollectivIQ Just Develop it with a black console, centered developer logo and CollectivIQ-only setup](docs/images/workspace-0.7.0.png)
 
 ## Downloads and platform status
 
-Use the [GitHub Releases page](https://github.com/stefanoromang/ciq-developer-terminal/releases).
+Use the [GitHub Releases page](https://github.com/stefanoromang/collectiviq-just-develop-it/releases).
 The release workflow requires Windows x64 setup/portable, Linux x64 portable,
 and macOS Apple Silicon **and Intel** packages. Publication is blocked until
 native checks, Ubuntu 24.04 launch checks and Debian 12/13 container checks pass.
@@ -49,7 +38,7 @@ Downloads are **unsigned**, and the macOS preview is **not notarized**.
 | macOS Intel · `mac-x64.zip` | Extract into `~/Applications` |
 
 See [download instructions](docs/DOWNLOADS.md) and
-[0.6.0 release notes](docs/RELEASE-0.6.0.md). Only download packages actually attached to a release.
+[0.7.0 release notes](docs/RELEASE-0.7.0.md). Only download packages actually attached to a release.
 
 > **Updating from 0.1.2:** 0.1.2 has no updater. Install the latest release once manually.
 > From 0.2.0 onward, CIQ checks its GitHub releases about twice a week and can
@@ -59,8 +48,8 @@ See [download instructions](docs/DOWNLOADS.md) and
 
 - **CollectivIQ only.** Connect your CollectivIQ Developer/Gateway key before
   using a model. No third-party provider keys, keyless models or silent fallback.
-- **Seven color styles:** Graphite, Pearl, Midnight, Ocean, Forest, Amber and Rose.
-  Switch in Appearance; the choice persists on this computer.
+- **Black-only console:** a focused canvas with your CollectivIQ for Developers
+  logo centered above the composer. Theme switching has been removed.
 - **A quieter console:** centered composer, compact model picker, readable chat,
   native macOS titlebar controls and official CollectivIQ logo. Inspired by Jan's
   published app layout, not a copy of its assets or code.
@@ -125,10 +114,10 @@ node node_modules/@opencode/cli/postinstall.mjs
 ```sh
 npm run package:mac
 npm run install:user
-open "$HOME/Applications/CIQ Developer Terminal.app"
+open "$HOME/Applications/CollectivIQ Just Develop it.app"
 ```
 
-The installer creates `~/Applications/CIQ Developer Terminal.app`, never writes to system `/Applications`, and refuses to overwrite an existing app. For distribution, build the ZIP on macOS and have the developer sign and notarize it. **This local preview is unsigned/not notarized**; Gatekeeper can warn. Do not disable Gatekeeper or strip quarantine as an installation step.
+The installer creates `~/Applications/CollectivIQ Just Develop it.app`, never writes to system `/Applications`, and refuses to overwrite an existing app. For distribution, build the ZIP on macOS and have the developer sign and notarize it. **This local preview is unsigned/not notarized**; Gatekeeper can warn. Do not disable Gatekeeper or strip quarantine as an installation step.
 
 ### Debian / Ubuntu Linux
 
@@ -148,6 +137,13 @@ npm run package:win
 ```
 
 Run the generated NSIS setup as a normal user, choosing a folder inside your profile, or use the portable executable. `perMachine:false` and `allowElevation:false` prohibit installer elevation. Unsigned builds can trigger SmartScreen. Windows packaging must be validated on Windows; a macOS build does not establish Windows support.
+
+For **no installation at all**, choose `windows-x64-portable.exe`: double-click
+it as your normal user. No administrator credentials are requested. To build only
+that package on Windows, run `npm run package:win:portable`.
+
+For Debian/Ubuntu, the `linux-x64.tar.gz` download is likewise portable: extract
+into a folder you own and run `ciq-developer-terminal`. No installer or root login.
 
 The workflow in `.github/workflows/build.yml` builds native artifacts on separate OS runners. A configured workflow is not evidence that every target has passed validation; check the Actions results and release notes.
 
@@ -226,15 +222,19 @@ not every bare-metal desktop setup. Linux packages target glibc desktop systems.
 
 Brand assets and colors are sourced from CollectivIQ's official site. See `THIRD-PARTY-NOTICES.md` and `docs/IMPLEMENTATION-PLAN.md` for provenance and architecture.
 
-## Authorship and licenses
+## Use the app, make it your workspace
 
-**CIQ Developer Terminal — created by Stefano Roman Gunness.**
+The application is free to run. The original code and design are not offered for
+copying, modification, rebranding or redistribution without permission. Ordinary
+installation and personal backup are allowed. Component notices are kept with the
+distribution files; this statement does not change their separate permissions.
 
-The original application code is published for inspection with rights reserved,
-as stated in [LICENSE](LICENSE). This is a source-visible project, not a blanket
-open-source license for the original CIQ application. Third-party components
-retain their own licenses; notably, **OpenCode remains MIT-licensed**. No
-ownership of OpenCode or CollectivIQ trademarks is claimed.
+See [security and privacy](SECURITY.md) and [validation](docs/VALIDATION.md).
 
-See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md),
-[SECURITY.md](SECURITY.md), and [the validation report](docs/VALIDATION.md).
+## Upgrading from CIQ Developer Terminal
+
+The program is now named **CollectivIQ Just Develop it**. Its internal application
+identity and original `CIQ Developer Terminal` user-data folder are deliberately
+retained, so projects, notes, saved keys and conversation history stay in place.
+The GitHub repository has been renamed too; old repository URLs redirect.
+The Linux command stays `ciq-developer-terminal` for launcher/update compatibility.

@@ -9,9 +9,9 @@ const { execFile, spawn } = require('node:child_process')
 const { promisify } = require('node:util')
 
 const execFileAsync = promisify(execFile)
-const REPOSITORY = 'stefanoromang/ciq-developer-terminal'
+const REPOSITORY = 'stefanoromang/collectiviq-just-develop-it'
 const RELEASES_API = `https://api.github.com/repos/${REPOSITORY}/releases?per_page=30`
-const USER_AGENT = 'CIQ-Developer-Terminal'
+const USER_AGENT = 'CollectivIQ-Just-Develop-it'
 const CHECK_INTERVAL = 3.5 * 24 * 60 * 60 * 1000 // twice a week
 
 async function launchDetached(spawnImpl, file, args, options) {
@@ -59,7 +59,7 @@ function isUpdateCheckDue(last, now = Date.now(), interval = CHECK_INTERVAL) {
   return now - last >= interval
 }
 
-function assetCandidates(version, platform, arch, portable = false) {
+function legacyAssetCandidates(version, platform, arch, portable = false) {
   if (platform === 'win32') {
     if (portable) return [{ name: `CIQ-Developer-Terminal-${version}-windows-${arch}-portable.exe`, install: 'portable' }]
     return [
@@ -79,10 +79,17 @@ function assetCandidates(version, platform, arch, portable = false) {
   return []
 }
 
+function assetCandidates(version, platform, arch, portable = false) {
+  const legacy = legacyAssetCandidates(version, platform, arch, portable)
+  const renamed = legacy.map(asset => ({ ...asset, name: asset.name.replace('CIQ-Developer-Terminal-', 'CollectivIQ-Just-Develop-it-') }))
+  // Existing clients and historical releases keep working across the product rename.
+  return compareVersions(version, '0.7.0') >= 0 ? [...renamed, ...legacy] : [...legacy, ...renamed]
+}
+
 function selectRelease(releases, { currentVersion, platform = process.platform, arch = process.arch, portable = Boolean(process.env.PORTABLE_EXECUTABLE_FILE) }) {
   if (!Array.isArray(releases)) throw new Error('The update service returned an invalid response.')
   const candidates = releases
-    .filter(release => release && !release.draft && typeof release.tag_name === 'string' && Array.isArray(release.assets))
+    .filter(release => release && !release.draft && !release.prerelease && typeof release.tag_name === 'string' && Array.isArray(release.assets))
     .map(release => ({ release, version: String(release.tag_name).replace(/^v/, ''), order: parseVersion(release.tag_name) }))
     .filter(entry => entry.order && compareVersions(entry.version, currentVersion) > 0)
     .sort((a, b) => compareVersions(b.version, a.version))

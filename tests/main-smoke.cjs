@@ -43,8 +43,10 @@ const until = async condition => {
 }
 app.whenReady().then(async () => {
   const window = await until(() => BrowserWindow.getAllWindows()[0])
+  assert.equal(app.getName(), 'CollectivIQ Just Develop it')
   await until(() => !window.webContents.isLoading() && window.webContents.getURL().endsWith('index.html'))
   await until(() => window.webContents.executeJavaScript('Boolean(window.ciq && document.querySelector("h1"))'))
+  assert.equal(await window.webContents.executeJavaScript('document.title'), 'CollectivIQ Just Develop it')
   const state = await window.webContents.executeJavaScript('window.ciq.invoke("state")')
   assert.equal(state.connected, false)
   assert.equal(state.projects.length, 0)
@@ -54,7 +56,7 @@ app.whenReady().then(async () => {
   assert.equal(state.modelsAvailable, false)
   assert.equal(state.updates.autoDownload, true)
   assert.equal(state.selectedModel, '')
-  assert.equal(state.theme, 'graphite')
+  assert.equal(state.theme, 'black')
   assert.equal(state.providers[0].disabled, true)
   assert.equal(state.providers[0].connected, false)
   const info = await window.webContents.executeJavaScript('window.ciq.invoke("engine.info")')
@@ -74,9 +76,9 @@ app.whenReady().then(async () => {
     assert.equal(JSON.parse(fs.readFileSync(path.join(process.env.CIQ_TEST_USER_DATA, 'workspace.json'), 'utf8')).theme, theme)
   }
   await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke('settings.save', { theme: 'invalid', cadence: 'manual' })`), /appearance theme/)
-  assert.equal((await window.webContents.executeJavaScript(`window.ciq.invoke('state')`)).theme, 'rose')
+  assert.equal((await window.webContents.executeJavaScript(`window.ciq.invoke('state')`)).theme, 'black')
   assert.equal((await window.webContents.executeJavaScript(`window.ciq.invoke('state')`)).cadence, 'daily')
-  await window.webContents.executeJavaScript(`window.ciq.invoke('settings.save', { theme: 'graphite' })`)
+  await assert.rejects(window.webContents.executeJavaScript(`window.ciq.invoke('settings.save', { theme: 'pearl' })`), /appearance theme/)
   const security = await window.webContents.executeJavaScript('({ require:typeof require, process:typeof process, preview:document.querySelector(".preview-label")?.textContent, modal:document.querySelector("dialog[open] h2")?.textContent })')
   assert.equal(security.require, 'undefined')
   assert.equal(security.process, 'undefined')

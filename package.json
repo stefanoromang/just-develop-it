@@ -1,17 +1,17 @@
 {
-  "name": "ciq-developer-terminal",
-  "productName": "CIQ Developer Terminal",
-  "version": "0.6.0",
+  "name": "collectiviq-just-develop-it",
+  "productName": "CollectivIQ Just Develop it",
+  "version": "0.7.0",
   "private": true,
-  "description": "An independent AI developer terminal created by Stefano Roman Gunness, designed for CollectivIQ and powered by OpenCode.",
+  "description": "A free-to-use black developer console for CollectivIQ, with project conversations, MCP tools and secure API-key access.",
   "author": "Stefano Roman Gunness",
-  "homepage": "https://github.com/stefanoromang/ciq-developer-terminal",
+  "homepage": "https://github.com/stefanoromang/collectiviq-just-develop-it",
   "repository": {
     "type": "git",
-    "url": "https://github.com/stefanoromang/ciq-developer-terminal.git"
+    "url": "https://github.com/stefanoromang/collectiviq-just-develop-it.git"
   },
   "bugs": {
-    "url": "https://github.com/stefanoromang/ciq-developer-terminal/issues"
+    "url": "https://github.com/stefanoromang/collectiviq-just-develop-it/issues"
   },
   "license": "UNLICENSED",
   "type": "module",
@@ -28,6 +28,7 @@
     "package:mac": "npm run build && electron-builder --mac --dir",
     "package:linux": "npm run build && electron-builder --linux tar.gz",
     "package:win": "npm run build && electron-builder --win nsis portable",
+    "package:win:portable": "npm run build && electron-builder --win portable --x64",
     "install:user": "node scripts/install-user.mjs"
   },
   "dependencies": {
@@ -50,7 +51,7 @@
   },
   "build": {
     "appId": "ai.collectiviq.developer-terminal",
-    "productName": "CIQ Developer Terminal",
+    "productName": "CollectivIQ Just Develop it",
     "asar": true,
     "asarUnpack": [
       "node_modules/@opencode/cli*/**"
@@ -73,14 +74,14 @@
         "zip"
       ],
       "icon": "assets/icon.png",
-      "artifactName": "CIQ-Developer-Terminal-${version}-mac-${arch}.${ext}"
+      "artifactName": "CollectivIQ-Just-Develop-it-${version}-mac-${arch}.${ext}"
     },
     "linux": {
       "target": [
         "tar.gz"
       ],
       "category": "Development",
-      "artifactName": "CIQ-Developer-Terminal-${version}-linux-${arch}.${ext}",
+      "artifactName": "CollectivIQ-Just-Develop-it-${version}-linux-${arch}.${ext}",
       "icon": "assets/icon.png",
       "executableName": "ciq-developer-terminal"
     },
@@ -93,12 +94,12 @@
       "requestedExecutionLevel": "asInvoker"
     },
     "portable": {
-      "artifactName": "CIQ-Developer-Terminal-${version}-windows-${arch}-portable.exe",
+      "artifactName": "CollectivIQ-Just-Develop-it-${version}-windows-${arch}-portable.exe",
       "requestExecutionLevel": "user"
     },
     "nsis": {
       "oneClick": false,
-      "artifactName": "CIQ-Developer-Terminal-${version}-windows-${arch}-setup.exe",
+      "artifactName": "CollectivIQ-Just-Develop-it-${version}-windows-${arch}-setup.exe",
       "perMachine": false,
       "allowElevation": false,
       "allowToChangeInstallationDirectory": true,

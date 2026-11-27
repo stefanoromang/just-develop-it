@@ -34,11 +34,22 @@ test('asset names follow the published platform conventions', () => {
   assert.deepEqual(assetCandidates('0.2.0', 'darwin', 'arm64').map(item => item.name), [
     'CIQ-Developer-Terminal-0.2.0-mac-arm64.zip',
     'CIQ-Developer-Terminal-0.2.0-arm64-mac.zip',
+    'CollectivIQ-Just-Develop-it-0.2.0-mac-arm64.zip',
+    'CollectivIQ-Just-Develop-it-0.2.0-arm64-mac.zip',
   ])
   assert.equal(assetCandidates('0.2.0', 'win32', 'x64')[0].name, 'CIQ-Developer-Terminal-0.2.0-windows-x64-setup.exe')
   assert.equal(assetCandidates('0.2.0', 'linux', 'x64')[0].name, 'CIQ-Developer-Terminal-0.2.0-linux-x64.tar.gz')
   assert.deepEqual(assetCandidates('0.2.0', 'freebsd', 'x64'), [])
   assert.equal(assetCandidates('0.3.0', 'win32', 'x64', true)[0].install, 'portable')
+})
+
+test('renamed downloads are preferred without losing legacy release compatibility', () => {
+  assert.equal(assetCandidates('0.7.0', 'darwin', 'arm64')[0].name, 'CollectivIQ-Just-Develop-it-0.7.0-mac-arm64.zip')
+  assert.equal(assetCandidates('0.7.0', 'win32', 'x64', true)[0].name, 'CollectivIQ-Just-Develop-it-0.7.0-windows-x64-portable.exe')
+  assert.equal(assetCandidates('0.7.0', 'linux', 'x64')[0].name, 'CollectivIQ-Just-Develop-it-0.7.0-linux-x64.tar.gz')
+  const release = { tag_name: 'v0.7.0', draft: false, assets: [{ name: 'CollectivIQ-Just-Develop-it-0.7.0-linux-x64.tar.gz', browser_download_url: 'https://example/app.tar.gz' }] }
+  assert.equal(selectRelease([release], { currentVersion: '0.6.0', platform: 'linux', arch: 'x64' }).version, '0.7.0')
+  assert.equal(selectRelease([{ ...release, prerelease: true }], { currentVersion: '0.6.0', platform: 'linux', arch: 'x64' }), null, 'Manually shared cross-built previews must not auto-install')
 })
 
 test('release selection ignores drafts, older tags, and releases without a matching asset', () => {

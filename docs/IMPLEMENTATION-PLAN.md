@@ -1,4 +1,4 @@
-# CIQ Developer Terminal
+# CollectivIQ Just Develop it
 
 Kind: software — an installed developer workspace, not a marketing landing page.
 
@@ -21,7 +21,7 @@ Model refresh: manual, daily or weekly while the app is open, plus catch-up on n
 
 ## Packaging
 
-- macOS: ~/Applications/CIQ Developer Terminal.app; no system /Applications write.
+- macOS: ~/Applications/CollectivIQ Just Develop it.app; no system /Applications write.
 - Debian/Linux: portable tarball installed under ~/.local/opt/ciq-developer-terminal, launcher and desktop entry under ~/.local. No .deb install or sudo requirement. Chromium sandbox must remain enabled; do not recommend --no-sandbox.
 - Windows: per-user NSIS (perMachine:false, allowElevation:false), or portable executable. Existing OS WebView/runtime/Chromium support can still impose platform prerequisites.
 - OS builds must run on their respective CI runners. macOS can be tested locally; Linux/Windows are not verified by a successful macOS build.
@@ -47,5 +47,10 @@ through native settings. Third-party model provider UI, IPC and credential loadi
 are removed; legacy vault files remain untouched. MCP tools stay independent.
 
 ## Validation boundary
+
+Current 0.7.0: the supplied developer logo is centered on a black-only console.
+Theme switching and the old About panel are removed. Application display name,
+package/download names and GitHub repository are renamed. Internal app identity,
+user-data location and Linux executable name remain stable for upgrade safety.
 
 No live model generation without a user-supplied key. Validate gateway behavior with local fixtures. Test real engine startup, API schemas, sessions, memory, MCP persistence and permission controls without paid requests. No claim of full OpenCode feature parity or better memory/performance until measured.

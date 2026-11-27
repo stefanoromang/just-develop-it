@@ -5,9 +5,9 @@ import type { Bridge, Workspace } from './types'
 const preview: Workspace = {
   projects: [], connected: false, secureStorage: false, models: [], selectedModel: '',
   cadence: 'daily', lastRefresh: 0, toolsConfirmed: false, mcps: [], gateway: 'https://api.prod.collectiviq.ai/v1',
-  modelsAvailable: false, theme: 'graphite',
+  modelsAvailable: false, theme: 'black',
   updates: {
-    currentVersion: '0.6.0', lastCheck: 0, intervalDays: 3.5, skippedVersion: '', autoDownload: true,
+    currentVersion: '0.7.0', lastCheck: 0, intervalDays: 3.5, skippedVersion: '', autoDownload: true,
     downloading: false, progress: 0, ready: false, installing: false, error: '', downloaded: null, latest: null,
   },
 }

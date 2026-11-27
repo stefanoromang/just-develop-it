@@ -168,11 +168,11 @@ test('public state has no keyless access and preserves update defaults', async (
   assert.equal(state.updates.autoDownload, true)
   assert.equal(state.updates.intervalDays, undefined)
 })
-test('all seven themes validate, migrate safely, and persist through restart', async () => {
-  assert.deepEqual(THEME_IDS, ['graphite', 'pearl', 'midnight', 'ocean', 'forest', 'amber', 'rose'])
-  for (const invalid of ['', 'system', 'dark', '__proto__', {}, null, 1]) assert.throws(() => validateTheme(invalid), /appearance theme/)
-  assert.equal(migrateState({ theme: 'invalid' }).theme, 'graphite')
-  assert.equal(migrateState({}).theme, 'graphite')
+test('only black validates and every older theme migrates safely', async () => {
+  assert.deepEqual(THEME_IDS, ['black'])
+  for (const invalid of ['', 'system', 'dark', 'graphite', 'pearl', 'midnight', 'ocean', 'forest', 'amber', 'rose', '__proto__', {}, null, 1]) assert.throws(() => validateTheme(invalid), /appearance theme/)
+  assert.equal(migrateState({ theme: 'rose' }).theme, 'black')
+  assert.equal(migrateState({}).theme, 'black')
   const root = await temporary()
   const store = await new Store(root, encryption).load()
   for (const theme of THEME_IDS) {
