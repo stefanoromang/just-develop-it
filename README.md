@@ -1,4 +1,4 @@
-# CIQ Developer Terminal
+# CIQ Just-develop-it
 
 ### Created by Stefano Roman Gunness
 
