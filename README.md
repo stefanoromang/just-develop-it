@@ -37,6 +37,19 @@ Downloads are **unsigned**, and the macOS preview is **not notarized**.
 | macOS Apple Silicon · `mac-arm64.zip` | Extract into `~/Applications` |
 | macOS Intel · `mac-x64.zip` | Extract into `~/Applications` |
 
+### 0.7.0 portable preview downloads
+
+| Ready to download | Validation |
+|---|---|
+| [Mac Apple Silicon](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.7.0/CollectivIQ-Just-Develop-it-0.7.0-mac-arm64.zip) | Built, launched and tested on macOS |
+| [Windows x64 portable — no installer](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.7.0/CollectivIQ-Just-Develop-it-0.7.0-windows-x64-portable.exe) | Cross-built; no-elevation manifests checked, native launch pending |
+| [Debian / Ubuntu x64 portable](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.7.0/CollectivIQ-Just-Develop-it-0.7.0-linux-x64.tar.gz) | Cross-built; package/ELF/engine checked, native launch pending |
+
+This release is explicitly marked **prerelease**, not stable: GitHub Actions is
+disabled for the account, so native Windows/Linux/Intel Mac checks could not run.
+The complete stable-release gate above remains unchanged. Older apps may require
+a manual install; the new updater excludes prereleases from automatic installs.
+
 See [download instructions](docs/DOWNLOADS.md) and
 [0.7.0 release notes](docs/RELEASE-0.7.0.md). Only download packages actually attached to a release.
 

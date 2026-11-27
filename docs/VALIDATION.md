@@ -35,6 +35,20 @@
   check; one run took 2,426 ms. GitHub repository and session title are renamed,
   the remote points at `stefanoromang/collectiviq-just-develop-it`, and the local
   project is `~/Documents/CollectivIQ - Just Develop it`.
+- Final local deliverables are in `release/CollectivIQ Just Develop it 0.7.0/`:
+  Apple Silicon ZIP, Windows x64 portable EXE, Linux x64 tarball, SHA256SUMS and
+  a plain-text run/validation guide. Final Windows wrapper/app privilege manifests
+  both pass static `asInvoker` checks; final Linux launcher/engine/branding checks
+  pass. No native Windows or Linux launch is claimed.
+- The packages are attached to an explicitly marked, non-latest
+  [v0.7.0 portable prerelease](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/tag/v0.7.0).
+  No stable release gate or OS security policy was disabled.
+
+| Final package | SHA-256 |
+|---|---|
+| Mac arm64 ZIP | `350e6aaa35fd73e003c576774c16e106736df2b17bec85c45dc0dbe413be9b15` |
+| Windows x64 portable | `7f283014e82b511a652ce7cf2a0a7b2192969546b73935c7ed8c1e0322a3b167` |
+| Linux x64 tarball | `77eb8dab1d7a88d74c55213c224b1e3ccf4d8c28da6d4561a8b35711f7b3b5c0` |
 
 Historical sections below refer to previous names, multicolor styles and releases;
 they do not override the current product name, black-only UI or gateway-only access.
