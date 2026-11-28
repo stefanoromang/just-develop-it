@@ -3,6 +3,7 @@ const path = require('node:path')
 const { randomUUID } = require('node:crypto')
 const { validateMcp, mcpEnv } = require('./mcp.cjs')
 const { McpVault } = require('./mcp-vault.cjs')
+const { savedEntry } = require('./devtools.cjs')
 
 const GATEWAY = 'https://api.prod.collectiviq.ai/v1'
 const intervals = { daily: 86_400_000, weekly: 604_800_000, manual: Infinity }
@@ -168,6 +169,7 @@ class Store {
       if (!loaded || typeof loaded !== 'object' || Array.isArray(loaded) ||
         ['projects', 'models', 'mcps', 'providers'].some(key => loaded[key] !== undefined && !Array.isArray(loaded[key])) ||
         loaded.projects?.some(project => !project || typeof project.id !== 'string' || typeof project.directory !== 'string' || !Array.isArray(project.sessions)) ||
+        loaded.projects?.some(project => ['recipes', 'prompts'].some(kind => project[kind] !== undefined && (!Array.isArray(project[kind]) || project[kind].length > 100 || project[kind].some(item => { try { savedEntry(item); return false } catch { return true } })))) ||
         loaded.models?.some(model => !model || typeof model.id !== 'string')) throw new Error('Invalid workspace shape')
       this.state = { ...this.state, ...loaded }
     }

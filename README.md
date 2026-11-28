@@ -1,4 +1,4 @@
-# CollectivIQ Just Develop it
+# Just Develop it
 
 **Free to use. Built for your workflow.**
 
@@ -14,14 +14,43 @@ API usage is separate and follows your account's pricing and quotas.
 
 **Quick start:** connect CollectivIQ → open a folder → choose a model → build.
 
-**Version 0.8.0** · [Downloads](https://github.com/stefanoromang/collectiviq-just-develop-it/releases)
+**Version 0.9.0** · [Downloads](https://github.com/stefanoromang/just-develop-it/releases)
 · [Build and installation](#build)
 
-![CollectivIQ Just Develop it with a black console, centered developer logo and CollectivIQ-only setup](docs/images/workspace-0.7.0.png)
+![Just Develop it with the supplied app icon and a focused black developer workspace](docs/images/just-develop-it-workspace-0.9.0.png)
+
+## Ten more reasons to keep building
+
+1. **Command palette** — ⌘/Ctrl Shift P, searchable actions with keyboard navigation.
+2. **File explorer** — read-only local text previews, no file edits.
+3. **Project text search** — filenames, line numbers and bounded local scanning.
+4. **Git status and diffs** — inspect working-tree/staged changes, without Git writes.
+5. **Saved command recipes** — create, edit and reuse commands per project.
+6. **Searchable command history** — last 100 unique commands per project/window.
+7. **Output search** — filter terminal lines without losing captured output.
+8. **Markdown export** — full conversations, without tools/private reasoning.
+9. **Prompt library** — reusable, editable project prompts; review before sending.
+10. **Focus mode** — ⌘/Ctrl Shift F, less chrome and a visible exit control.
+
+Recipes never auto-run and prompts never auto-send. Saved items are plain text,
+not credential storage. [Guide and safety limits](docs/DEVELOPER-TOOLS.md).
+
+<details>
+<summary>Screenshots: command palette, files, Git and saved commands</summary>
+
+![Keyboard-first command palette](docs/images/just-develop-it-palette-0.9.0.png)
+![Read-only project file explorer](docs/images/just-develop-it-files-0.9.0.png)
+![Read-only Git changes and diff viewer](docs/images/just-develop-it-git-0.9.0.png)
+![Project-specific saved command recipes](docs/images/just-develop-it-commands-0.9.0.png)
+
+</details>
+
+*Actual UI captures using inert test fixtures. “Fixture” is not a live model;
+example Git contents and connector statuses are controlled test data.*
 
 ## Downloads and platform status
 
-Use the [GitHub Releases page](https://github.com/stefanoromang/collectiviq-just-develop-it/releases).
+Use the [GitHub Releases page](https://github.com/stefanoromang/just-develop-it/releases).
 The release workflow requires Windows x64 setup/portable, Linux x64 portable,
 and macOS Apple Silicon **and Intel** packages. Publication is blocked until
 native checks, Ubuntu 24.04 launch checks and Debian 12/13 container checks pass.
@@ -37,21 +66,21 @@ Downloads are **unsigned**, and the macOS preview is **not notarized**.
 | macOS Apple Silicon · `mac-arm64.zip` | Extract into `~/Applications` |
 | macOS Intel · `mac-x64.zip` | Extract into `~/Applications` |
 
-### 0.8.0 portable preview downloads
+### 0.9.0 portable preview downloads
 
 | Ready to download | Validation |
 |---|---|
-| [Mac Apple Silicon](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.8.0/CollectivIQ-Just-Develop-it-0.8.0-mac-arm64.zip) | Built, launched and tested on macOS |
-| [Windows x64 portable — no installer](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.8.0/CollectivIQ-Just-Develop-it-0.8.0-windows-x64-portable.exe) | Cross-built; no-elevation manifests checked, native launch pending |
-| [Debian / Ubuntu x64 portable](https://github.com/stefanoromang/collectiviq-just-develop-it/releases/download/v0.8.0/CollectivIQ-Just-Develop-it-0.8.0-linux-x64.tar.gz) | Cross-built; package/ELF/engine checked, native launch pending |
+| [Mac Apple Silicon](https://github.com/stefanoromang/just-develop-it/releases/download/v0.9.0/Just-Develop-it-0.9.0-mac-arm64.zip) | Built, launched and tested on macOS |
+| [Windows x64 portable — no installer](https://github.com/stefanoromang/just-develop-it/releases/download/v0.9.0/Just-Develop-it-0.9.0-windows-x64-portable.exe) | Cross-built; no-elevation manifests checked, native launch pending |
+| [Debian / Ubuntu x64 portable](https://github.com/stefanoromang/just-develop-it/releases/download/v0.9.0/Just-Develop-it-0.9.0-linux-x64.tar.gz) | Cross-built; package/ELF/engine checked, native launch pending |
 
-This release is explicitly marked **prerelease**, not stable: GitHub Actions is
-disabled for the account, so native Windows/Linux/Intel Mac checks could not run.
+This release is explicitly marked **prerelease**, not stable. Native Windows/Linux/
+Intel Mac checks are not yet verified for this version; check the actual Actions run.
 The complete stable-release gate above remains unchanged. Older apps may require
 a manual install; the new updater excludes prereleases from automatic installs.
 
 See [download instructions](docs/DOWNLOADS.md) and
-[0.8.0 release notes](docs/RELEASE-0.8.0.md). Only download packages actually attached to a release.
+[0.9.0 release notes](docs/RELEASE-0.9.0.md). Only download packages actually attached to a release.
 
 > **Updating from 0.1.2:** 0.1.2 has no updater. Install the latest release once manually.
 > From 0.2.0 onward, CIQ checks its GitHub releases about twice a week and can
@@ -131,10 +160,10 @@ node node_modules/@opencode/cli/postinstall.mjs
 ```sh
 npm run package:mac
 npm run install:user
-open "$HOME/Applications/CollectivIQ Just Develop it.app"
+open "$HOME/Applications/Just Develop it.app"
 ```
 
-The installer creates `~/Applications/CollectivIQ Just Develop it.app`, never writes to system `/Applications`, and refuses to overwrite an existing app. For distribution, build the ZIP on macOS and have the developer sign and notarize it. **This local preview is unsigned/not notarized**; Gatekeeper can warn. Do not disable Gatekeeper or strip quarantine as an installation step.
+The installer creates `~/Applications/Just Develop it.app`, never writes to system `/Applications`, and refuses to overwrite an existing app. For distribution, build the ZIP on macOS and have the developer sign and notarize it. **This local preview is unsigned/not notarized**; Gatekeeper can warn. Do not disable Gatekeeper or strip quarantine as an installation step.
 
 ### Debian / Ubuntu Linux
 
@@ -242,15 +271,16 @@ not every bare-metal desktop setup. Linux packages target glibc desktop systems.
 
 ### Scope
 
-- Not full OpenCode parity: no diff/revert viewer, PTY emulator, file attachment UI, provider OAuth/account manager, automatic project-memory extraction, or team sync.
+- Not full OpenCode parity: Git diffs are read-only; no revert controls, PTY emulator, file attachment UI, provider OAuth/account manager, automatic project-memory extraction, or team sync.
 - No automatic keyless fallback. Upgrades remove old keyless catalogs while retaining history and notes. Choose a key-connected replacement to continue a legacy conversation; it is never switched silently.
 - Third-party model providers are disabled. Models from multiple families may still appear through your CollectivIQ account's catalog; all model requests use its gateway.
 - Automatic updates install only releases that contain a matching platform asset and a SHA-256 checksum file. 0.1.2 users must install 0.2.0 manually once.
 - No latency, RAM, or package-size improvement over OpenCode has been established. Electron and the native engine are substantial dependencies. The frontend itself is bundled locally without remote scripts or analytics.
 - Live generation depends on your provider. Fixtures and local engine tests do not establish live provider compatibility, pricing, account entitlement, or consensus availability.
-- Release signing/notarization, validation on a Debian host and broader end-user OS coverage remain release tasks. Windows and Ubuntu Linux native CI smoke tests pass for the published x64 previews.
+- Release signing/notarization, Debian-host validation and native Windows/Linux checks remain release tasks. Current x64 previews are cross-built until the exact version's native checks pass.
 
-Brand assets and colors are sourced from CollectivIQ's official site. See `THIRD-PARTY-NOTICES.md` and `docs/IMPLEMENTATION-PLAN.md` for provenance and architecture.
+The app icon is cropped from the artwork supplied by the owner. CollectivIQ gateway
+marks remain sourced from its official site. See `THIRD-PARTY-NOTICES.md`.
 
 ## Use the app, make it your workspace
 
@@ -263,7 +293,7 @@ See [security and privacy](SECURITY.md) and [validation](docs/VALIDATION.md).
 
 ## Upgrading from CIQ Developer Terminal
 
-The program is now named **CollectivIQ Just Develop it**. Its internal application
+The program is now named **Just Develop it**. Its internal application
 identity and original `CIQ Developer Terminal` user-data folder are deliberately
 retained, so projects, notes, saved keys and conversation history stay in place.
 The GitHub repository has been renamed too; old repository URLs redirect.

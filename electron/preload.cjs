@@ -13,6 +13,8 @@ const commands = new Set([
   'external.open', 'engine.info',
   'engine.restart', 'diagnostics',
   'shell.run', 'shell.output', 'shell.stop', 'session.agent',
+  'files.list', 'files.read', 'files.search', 'git.status', 'git.diff',
+  'library.save', 'library.remove', 'session.export',
 ])
 contextBridge.exposeInMainWorld('ciq', {
   invoke(command, payload = {}) {

@@ -1,17 +1,17 @@
 {
-  "name": "collectiviq-just-develop-it",
-  "productName": "CollectivIQ Just Develop it",
-  "version": "0.8.0",
+  "name": "just-develop-it",
+  "productName": "Just Develop it",
+  "version": "0.9.0",
   "private": true,
-  "description": "A free-to-use CollectivIQ developer console with easy MCP setup, secure connector credentials, project scopes and a focused black workspace.",
+  "description": "A free developer workspace with a command palette, file search, Git diffs, saved commands, MCP tools and CollectivIQ intelligence.",
   "author": "Stefano Roman Gunness",
-  "homepage": "https://github.com/stefanoromang/collectiviq-just-develop-it",
+  "homepage": "https://github.com/stefanoromang/just-develop-it",
   "repository": {
     "type": "git",
-    "url": "https://github.com/stefanoromang/collectiviq-just-develop-it.git"
+    "url": "https://github.com/stefanoromang/just-develop-it.git"
   },
   "bugs": {
-    "url": "https://github.com/stefanoromang/collectiviq-just-develop-it/issues"
+    "url": "https://github.com/stefanoromang/just-develop-it/issues"
   },
   "license": "UNLICENSED",
   "type": "module",
@@ -25,6 +25,7 @@
     "test:native": "npm run build && electron tests/main-smoke.cjs",
     "test:history": "npm run build && electron tests/history-smoke.cjs",
     "test:workflow": "npm run build && electron tests/workflow-smoke.cjs",
+    "test:devtools": "npm run build && electron tests/developer-tools-smoke.cjs",
     "package:mac": "npm run build && electron-builder --mac --dir",
     "package:linux": "npm run build && electron-builder --linux tar.gz",
     "package:win": "npm run build && electron-builder --win nsis portable",
@@ -51,7 +52,7 @@
   },
   "build": {
     "appId": "ai.collectiviq.developer-terminal",
-    "productName": "CollectivIQ Just Develop it",
+    "productName": "Just Develop it",
     "asar": true,
     "asarUnpack": [
       "node_modules/@opencode/cli*/**"
@@ -76,7 +77,7 @@
         "zip"
       ],
       "icon": "assets/icon.png",
-      "artifactName": "CollectivIQ-Just-Develop-it-${version}-mac-${arch}.${ext}"
+      "artifactName": "Just-Develop-it-${version}-mac-${arch}.${ext}"
     },
     "linux": {
       "files": ["dist/**", "electron/**", "package.json", "LICENSE", "THIRD-PARTY-NOTICES.md", "assets/icon.png", "assets/licenses/**", "!node_modules/@opencode/cli/bin/**", "!node_modules/@opencode/cli-darwin*/**", "!node_modules/@opencode/cli-windows*/**"],
@@ -84,7 +85,7 @@
         "tar.gz"
       ],
       "category": "Development",
-      "artifactName": "CollectivIQ-Just-Develop-it-${version}-linux-${arch}.${ext}",
+      "artifactName": "Just-Develop-it-${version}-linux-${arch}.${ext}",
       "icon": "assets/icon.png",
       "executableName": "ciq-developer-terminal"
     },
@@ -98,12 +99,12 @@
       "requestedExecutionLevel": "asInvoker"
     },
     "portable": {
-      "artifactName": "CollectivIQ-Just-Develop-it-${version}-windows-${arch}-portable.exe",
+      "artifactName": "Just-Develop-it-${version}-windows-${arch}-portable.exe",
       "requestExecutionLevel": "user"
     },
     "nsis": {
       "oneClick": false,
-      "artifactName": "CollectivIQ-Just-Develop-it-${version}-windows-${arch}-setup.exe",
+      "artifactName": "Just-Develop-it-${version}-windows-${arch}-setup.exe",
       "perMachine": false,
       "allowElevation": false,
       "allowToChangeInstallationDirectory": true,

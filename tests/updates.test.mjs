@@ -44,6 +44,8 @@ test('asset names follow the published platform conventions', () => {
 })
 
 test('renamed downloads are preferred without losing legacy release compatibility', () => {
+  assert.equal(assetCandidates('0.9.0', 'darwin', 'arm64')[0].name, 'Just-Develop-it-0.9.0-mac-arm64.zip')
+  assert.equal(assetCandidates('0.9.0', 'win32', 'x64', true)[0].name, 'Just-Develop-it-0.9.0-windows-x64-portable.exe')
   assert.equal(assetCandidates('0.7.0', 'darwin', 'arm64')[0].name, 'CollectivIQ-Just-Develop-it-0.7.0-mac-arm64.zip')
   assert.equal(assetCandidates('0.7.0', 'win32', 'x64', true)[0].name, 'CollectivIQ-Just-Develop-it-0.7.0-windows-x64-portable.exe')
   assert.equal(assetCandidates('0.7.0', 'linux', 'x64')[0].name, 'CollectivIQ-Just-Develop-it-0.7.0-linux-x64.tar.gz')

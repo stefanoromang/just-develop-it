@@ -18,12 +18,11 @@ test('black is the only appearance and deleted theme controls cannot return', as
 })
 
 test('the centered developer logo is a shipped image, not a remote reference', async () => {
-  const file = new URL('../public/brand/ciq-for-developers.jpeg', import.meta.url)
+  const file = new URL('../public/brand/just-develop-it.png', import.meta.url)
   const bytes = await fs.readFile(file)
   assert.ok(bytes.length > 10_000)
-  assert.equal(bytes[0], 0xff)
-  assert.equal(bytes[1], 0xd8)
+  assert.equal(bytes.subarray(1, 4).toString(), 'PNG')
   const app = await fs.readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
-  assert.match(app, /className="developer-logo" src="\.\/brand\/ciq-for-developers\.jpeg"/)
+  assert.match(app, /className="developer-logo" src="\.\/brand\/just-develop-it\.png"/)
   assert.match(createHash('sha256').update(bytes).digest('hex'), /^[a-f0-9]{64}$/)
 })

@@ -9,7 +9,7 @@ const platform = process.argv[3]
 assert.ok(directory && ['linux', 'windows'].includes(platform), 'Usage: node scripts/inspect-portable.cjs <unpacked-directory> <linux|windows> [portable.exe]')
 const archive = path.join(directory, 'resources', 'app.asar')
 const manifest = JSON.parse(asar.extractFile(archive, 'package.json').toString())
-assert.equal(manifest.productName, 'CollectivIQ Just Develop it')
+assert.equal(manifest.productName, 'Just Develop it')
 const engineName = `@opencode/cli-${platform}-x64-baseline`
 const engine = path.join(`${archive}.unpacked`, 'node_modules', engineName, 'bin', platform === 'linux' ? 'opencode' : 'opencode.exe')
 assert.ok(fs.statSync(engine).size > 1_000_000, 'Matching native engine must be bundled')
@@ -18,7 +18,7 @@ for (const name of fs.readdirSync(nativePackages)) {
   if (name !== 'cli') assert.ok(name.startsWith(`cli-${platform}-`), `Foreign engine must not be bundled: ${name}`)
 }
 assert.equal(fs.existsSync(path.join(nativePackages, 'cli', 'bin')), false, 'Duplicate CLI executable must not be bundled')
-const logo = asar.extractFile(archive, 'dist/brand/ciq-for-developers.jpeg')
+const logo = asar.extractFile(archive, 'dist/brand/just-develop-it.png')
 assert.ok(logo.length > 10_000)
 assert.ok(asar.extractFile(archive, 'THIRD-PARTY-NOTICES.md').length)
 const preload = asar.extractFile(archive, 'electron/preload.cjs').toString()
@@ -35,7 +35,7 @@ function inspectPE(file) {
   manifests.push(path.basename(file))
 }
 if (platform === 'windows') {
-  inspectPE(path.join(directory, 'CollectivIQ Just Develop it.exe'))
+  inspectPE(path.join(directory, 'Just Develop it.exe'))
   if (process.argv[4]) inspectPE(process.argv[4])
 } else {
   const executable = path.join(directory, 'ciq-developer-terminal')

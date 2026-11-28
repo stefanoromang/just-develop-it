@@ -54,10 +54,10 @@ app.whenReady().then(async () => {
       ])
     } finally { clearTimeout(timer) }
   }
-  assert.equal(app.getName(), 'CollectivIQ Just Develop it')
+  assert.equal(app.getName(), 'Just Develop it')
   await until(() => !window.webContents.isLoading() && window.webContents.getURL().endsWith('index.html'))
   await until(() => window.webContents.executeJavaScript('Boolean(window.ciq && document.querySelector("h1"))'))
-  assert.equal(await window.webContents.executeJavaScript('document.title'), 'CollectivIQ Just Develop it')
+  assert.equal(await window.webContents.executeJavaScript('document.title'), 'Just Develop it')
   const state = await window.webContents.executeJavaScript('window.ciq.invoke("state")')
   assert.equal(state.connected, false)
   assert.equal(state.projects.length, 0)
@@ -173,6 +173,32 @@ app.whenReady().then(async () => {
   assert.equal(edited.mcps[0].config.disabled, true)
   await window.webContents.executeJavaScript(`window.ciq.invoke('mcp.remove', { name: 'import-fixture' })`)
   const invoke = (command, payload = {}) => window.webContents.executeJavaScript(`window.ciq.invoke(${JSON.stringify(command)}, ${JSON.stringify(payload)})`)
+  fs.writeFileSync(path.join(project, 'README.md'), 'native tools fixture\nsearchable developer text')
+  fs.writeFileSync(path.join(project, '.env'), 'private fixture secret')
+  assert.equal((await invoke('files.list', { projectID })).entries.some(file => file.name === '.env'), false)
+  assert.match((await invoke('files.read', { projectID, path: 'README.md' })).text, /native tools/)
+  assert.equal((await invoke('files.search', { projectID, query: 'developer' })).results.length, 1)
+  await assert.rejects(invoke('files.read', { projectID, path: '../outside' }), /regular project file/)
+  const recipe = await invoke('library.save', { projectID, kind: 'recipes', id: 'native-recipe', title: 'Tests', text: 'npm test' })
+  assert.equal(recipe.projects[0].recipes[0].text, 'npm test')
+  assert.equal((await new Store(process.env.CIQ_TEST_USER_DATA, safeStorage).load()).project(projectID).recipes[0].title, 'Tests')
+  await invoke('library.remove', { projectID, kind: 'recipes', id: 'native-recipe' })
+  const exportFile = path.join(root, 'conversation.md')
+  const originalRequest = Engine.prototype.request
+  Engine.prototype.request = async function(method, route, ...args) {
+    if (route.includes('/export-fixture/message')) return { data: [{ type: 'assistant', content: [{ type: 'text', text: 'exported reply' }, { type: 'reasoning', text: 'private export thought' }] }, { type: 'user', text: 'private context', metadata: { ciqDisplayText: 'user question' } }], cursor: {} }
+    return originalRequest.call(this, method, route, ...args)
+  }
+  // Inject only the session-ownership fixture through the shared store instance.
+  const originalProject = Store.prototype.project
+  Store.prototype.project = function(id) { const value = originalProject.call(this, id); if (id === projectID && !value.sessions.some(session => session.id === 'export-fixture')) value.sessions.push({ id: 'export-fixture', title: 'Export fixture' }); return value }
+  dialog.showSaveDialog = async () => ({ canceled: false, filePath: exportFile })
+  try {
+    assert.equal((await invoke('session.export', { projectID, sessionID: 'export-fixture' })).exported, true)
+    assert.match(fs.readFileSync(exportFile, 'utf8'), /user question[\s\S]*exported reply/)
+    assert.doesNotMatch(fs.readFileSync(exportFile, 'utf8'), /private export thought|private context/)
+    await assert.rejects(invoke('session.export', { projectID, sessionID: 'export-fixture' }), /exist/i)
+  } finally { Engine.prototype.request = originalRequest; Store.prototype.project = originalProject }
   const bearer = await invoke('mcp.add', { name: 'secure-fixture', displayName: 'Secure fixture', description: 'Never connects externally', type: 'remote', url: 'https://example.com/mcp', authentication: 'bearer', apiKey: 'native-fixture-bearer-secret', remember: false, scope: 'project', projectID })
   assert.equal(bearer.mcps[0].credentialStatus, 'session')
   assert.equal(bearer.mcps[0].hasCredential, true)

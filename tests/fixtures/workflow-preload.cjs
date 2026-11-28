@@ -13,7 +13,7 @@ const state = {
     { name: 'beta-docs', displayName: 'Beta private docs', scope: 'project', projectID: 'beta', authentication: 'oauth', config: { type: 'remote', url: 'https://example.org/mcp', disabled: true } },
   ],
   gateway: '', modelsAvailable: true, theme: 'black',
-  updates: { currentVersion: '0.8.0-test', lastCheck: 1, intervalDays: 3.5, skippedVersion: '', autoDownload: false,
+  updates: { currentVersion: '0.9.0-test', lastCheck: 1, intervalDays: 3.5, skippedVersion: '', autoDownload: false,
     downloading: false, progress: 0, ready: false, installing: false, error: '', downloaded: null, latest: null },
 }
 let reads = 0
@@ -23,6 +23,19 @@ contextBridge.exposeInMainWorld('ciq', {
     if (command === 'state') return state
     if (command === 'workspace.guard') { guarded = payload.dirty === true; return }
     if (command === 'test.guard') return guarded
+    if (command === 'files.list') return { path: payload.path || '', entries: [{ name: 'src', path: 'src', directory: true }, { name: 'README.md', path: 'README.md', directory: false }] }
+    if (command === 'files.read') return { path: payload.path, text: '# Demo project\nA focused developer workspace.\nRun npm test before shipping.' }
+    if (command === 'files.search') return { scanned: 12, results: [{ path: 'README.md', line: 3, text: 'Run npm test before shipping.' }], truncated: false }
+    if (command === 'git.status') return { branch: 'main', files: [{ path: 'src/App.tsx', status: ' M' }, { path: 'README.md', status: '??' }] }
+    if (command === 'git.diff') return { text: 'diff --git a/src/App.tsx b/src/App.tsx\n--- a/src/App.tsx\n+++ b/src/App.tsx\n@@ -1 +1 @@\n-const title = "Developer Terminal"\n+const title = "Just Develop it"' }
+    if (command === 'session.export') return { exported: true }
+    if (command === 'library.save' || command === 'library.remove') {
+      const project = state.projects.find(project => project.id === payload.projectID)
+      project[payload.kind] = (project[payload.kind] || []).filter(item => item.id !== payload.id)
+      if (command === 'library.save') project[payload.kind].unshift({ id: payload.id, title: payload.title, text: payload.text })
+      for (const listener of listeners) listener({ type: 'ciq.state', data: state })
+      return state
+    }
     if (command === 'settings.save') { if (payload.theme !== undefined && payload.theme !== 'black') throw new Error('Only black is supported.') }
     else if (command === 'project.select') state.activeProjectID = payload.projectID
     else if (command === 'project.pin') state.projects.find(project => project.id === payload.projectID).pinned = payload.pinned

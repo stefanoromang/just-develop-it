@@ -1,5 +1,33 @@
 # Validation
 
+## 0.9.0 — Just Develop it, supplied icon and ten everyday tools (November 27, 2026)
+
+- App/package/title/menu/artifacts use Just Develop it, keeping the original app ID,
+  data folder and Linux executable. Repository renamed to `stefanoromang/just-develop-it`;
+  old URLs redirect. Updater accepts the new artifact prefix and prior names.
+- Icon source is the user's exact `Downloads/Just Develop it.jpeg`, copied into
+  the project; deterministic crop removes the surround and rounds transparent
+  corners. No generated substitute. Sidebar/welcome image use the same local PNG.
+- **80 tests pass** including file boundaries, private-path/symlink/binary rejection,
+  case-insensitive text search, staged/worktree/untracked Git diffs and repository
+  root restriction, saved-item validation and private-content export omission.
+- Dedicated UI smoke exercises all ten features: palette keyboard selection,
+  file preview, project text search, Git diff, recipe save/reuse without execution,
+  history/search, output filtering, prompt insertion without send, conversation
+  export and focus mode. Developer-tool dialogs checked at 768/390px. Screenshots
+  use inert fixtures and are labeled as such, never claimed as live sessions.
+- Native IPC tests exercise actual project text/search, private path rejection,
+  saved recipe persistence/removal and paged Markdown export projection; existing
+  file refuses overwrite. Existing desktop/workflow/native checks pass locally.
+- Search is deliberately bounded and partial results are labeled. Preview is
+  plain text, not a file editor; Git has no writes/revert. Command panel is not a
+  PTY. Saved recipes/prompts are plain text; history is window-only. No new dependency.
+- Native Windows/Linux, Intel Mac and real remote OAuth are not yet established.
+  GitHub Actions dispatch is available again as of November 27; the previous main
+  dispatch was canceled so the new commit can be validated instead. Cross-built
+  downloads remain previews until the actual target checks pass. Downloads are
+  unsigned/not notarized; preview releases stay excluded from automatic updates.
+
 ## 0.8.0 — familiar MCP setup, protected credentials and scopes (November 26, 2026)
 
 - Compared the actual signed-in CollectivIQ connector form in an agent-owned

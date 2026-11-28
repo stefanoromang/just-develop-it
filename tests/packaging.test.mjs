@@ -36,12 +36,12 @@ test('packages exclude foreign operating-system engines and the duplicate CLI ex
 
 test('product rename keeps data and application identity while branding all downloads', async () => {
   const manifest = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'))
-  assert.equal(manifest.productName, 'CollectivIQ Just Develop it')
+  assert.equal(manifest.productName, 'Just Develop it')
   assert.equal(manifest.build.productName, manifest.productName)
   assert.equal(manifest.build.appId, 'ai.collectiviq.developer-terminal')
-  for (const target of ['mac', 'linux', 'portable', 'nsis']) assert.match(manifest.build[target].artifactName, /^CollectivIQ-Just-Develop-it-/)
+  for (const target of ['mac', 'linux', 'portable', 'nsis']) assert.match(manifest.build[target].artifactName, /^Just-Develop-it-/)
   const main = await fs.readFile(new URL('../electron/main.cjs', import.meta.url), 'utf8')
-  assert.match(main, /app\.setName\('CollectivIQ Just Develop it'\)/)
+  assert.match(main, /app\.setName\('Just Develop it'\)/)
   assert.match(main, /path\.join\(app\.getPath\('appData'\), 'CIQ Developer Terminal'\)/)
 })
 

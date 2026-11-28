@@ -1,5 +1,13 @@
 # Security and privacy
 
+The developer-tools panel is local and read-only for file/Git inspection.
+Private-key/.env paths, symlinks and generated folders are excluded; this is not a
+universal secret detector or filesystem sandbox. Saved command/prompt entries use
+plain-text local metadata; command history is window-session-only. Do not store
+credentials there. Markdown exports omit tools, reasoning and injected notes but
+may contain private conversation text. Review before sharing. Export refuses
+overwrites and removes failed partial writes.
+
 Never put API keys, passwords, saved workspace data, private project contents,
 or OAuth callback codes in GitHub issues or pull requests.
 
@@ -11,8 +19,8 @@ before disclosing exploit details. Do not use a public issue to share secrets.
 
 - The renderer is sandboxed, but the coding engine runs as the current OS user.
   Approval prompts are not an OS-level filesystem sandbox.
-- Open only trusted project folders. OpenCode discovers project configuration,
-  plugins, instructions and skills, which can affect the engine.
+- Open only trusted project folders. Project `opencode.json(c)` auto-discovery is
+  disabled in this app, but instructions, skills and processes can still affect work.
 - Saved gateway keys use Electron safeStorage; Linux's insecure `basic_text`
   fallback is rejected. Session-only storage is available.
 - Generation requires a CollectivIQ Developer/Gateway key connected inside CIQ.

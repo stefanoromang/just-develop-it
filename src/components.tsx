@@ -14,6 +14,7 @@ export function Modal({ title, children, close, wide = false }: { title: string;
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
     dialog.current?.showModal()
+    dialog.current?.querySelector<HTMLElement>('[autofocus],input:not([type="checkbox"]):not([type="hidden"]),textarea,select')?.focus()
     return () => { dialog.current?.close(); previous?.focus() }
   }, [])
   return <dialog ref={dialog} className={`modal ${wide ? 'wide' : ''}`} onCancel={event => { event.preventDefault(); close() }} onClick={event => { if (event.target === dialog.current) close() }} aria-labelledby="dialog-title">

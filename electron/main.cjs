@@ -10,11 +10,12 @@ const { Engine } = require('./engine.cjs')
 const { discoverInWorker } = require('./imports.cjs')
 const { singleFlight, serialTask } = require('./tasks.cjs')
 const { parseMcpImport, addMcps, inScope } = require('./mcp.cjs')
+const devtools = require('./devtools.cjs')
 const {
   CHECK_INTERVAL, isUpdateCheckDue, checkForUpdate, downloadUpdate, installUpdate, macBundlePath, verifyDownloaded,
 } = require('./updates.cjs')
 
-app.setName('CollectivIQ Just Develop it')
+app.setName('Just Develop it')
 // Never share OpenCode's user data, credentials or service.
 // Keep the original data location across the product rename; no database/key move.
 const userDirectory = process.env.CIQ_TEST_USER_DATA || path.join(app.getPath('appData'), 'CIQ Developer Terminal')
@@ -361,6 +362,26 @@ async function action(command, p = {}, serialized = false) {
     return store.publicState()
   }
   const project = store.project(p.projectID || store.state.activeProjectID)
+  if (command === 'files.list') return devtools.listFiles(project.directory, p.path)
+  if (command === 'files.read') return store.redact(await devtools.readFile(project.directory, text(p.path, 4096)))
+  if (command === 'files.search') return store.redact(await devtools.searchFiles(project.directory, text(p.query, 200)))
+  if (command === 'git.status') return devtools.gitStatus(project.directory)
+  if (command === 'git.diff') return store.redact(await devtools.gitDiff(project.directory, text(p.path, 4096), p.staged === true))
+  if (command === 'library.save' || command === 'library.remove') {
+    if (!['recipes', 'prompts'].includes(p.kind)) throw new Error('Choose command recipes or prompt library.')
+    const previous = project[p.kind] || []
+    const id = text(p.id, 80)
+    const next = previous.filter(item => item.id !== id)
+    if (command === 'library.save') {
+      const entry = devtools.savedEntry(p)
+      if (p.kind === 'recipes' && entry.text.length > 8192) throw new Error('Commands must be 8 KB or smaller.')
+      next.unshift(entry)
+    }
+    if (next.length > 100) throw new Error('Keep at most 100 saved items per project.')
+    project[p.kind] = next
+    try { await store.save() } catch (error) { project[p.kind] = previous; throw error }
+    return store.publicState()
+  }
   if (command === 'memory.save') {
     project.memory = text(p.memory, 16_000)
     project.memoryEnabled = p.enabled === true
@@ -444,6 +465,31 @@ async function action(command, p = {}, serialized = false) {
   }
   const session = requireSession(project, p.sessionID || project.activeSessionID)
   const route = `/api/session/${session}`
+  if (command === 'session.export') {
+    const saved = currentSession(project, p.sessionID)
+    const messages = [], cursors = new Set()
+    let cursor, bytes = 0
+    do {
+      const result = await engine.request('GET', `${route}/message?limit=80&${cursor ? `cursor=${encodeURIComponent(cursor)}` : 'order=desc'}`)
+      messages.unshift(...result.data.slice().reverse())
+      bytes += Buffer.byteLength(JSON.stringify(result.data))
+      cursor = result.cursor?.next
+      if (messages.length > 10_000 || bytes > 16_000_000 || cursor && cursors.has(cursor)) throw new Error('This conversation exceeds the export safety limit. No partial file was saved.')
+      cursors.add(cursor)
+    } while (cursor)
+    const choice = await dialog.showSaveDialog(window, { title: 'Export conversation as Markdown', defaultPath: `${(saved?.title || 'Conversation').replace(/[^\w -]/g, '').slice(0, 80) || 'Conversation'}.md`, filters: [{ name: 'Markdown', extensions: ['md'] }] })
+    if (choice.canceled || !choice.filePath) return { canceled: true }
+    let handle
+    try {
+      handle = await fs.open(choice.filePath, 'wx', 0o600)
+      await handle.writeFile(store.redact(devtools.conversationMarkdown(saved?.title || 'Conversation', messages)))
+    } catch (error) {
+      if (handle) { await handle.close(); handle = null; await fs.unlink(choice.filePath).catch(() => {}) }
+      if (error.code === 'EEXIST') throw new Error('This export file already exists. Choose a new filename; existing files are never overwritten.')
+      throw error
+    } finally { await handle?.close() }
+    return { exported: true }
+  }
   if (command === 'session.select') { project.activeSessionID = p.sessionID; await store.save(); return store.publicState() }
   if (command === 'session.messages') {
     const [messages, active] = await Promise.all([
@@ -514,7 +560,7 @@ async function action(command, p = {}, serialized = false) {
 
 async function createWindow() {
   window = new BrowserWindow({
-    title: 'CollectivIQ Just Develop it', width: 1380, height: 920, minWidth: 760, minHeight: 600,
+    title: 'Just Develop it', width: 1380, height: 920, minWidth: 760, minHeight: 600,
     backgroundColor: '#000000',
     ...(process.platform === 'darwin' ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 20, y: 20 } } : {}),
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true },
@@ -567,7 +613,7 @@ else {
       catch (error) { throw new Error(store.redact(error.message || 'The action failed.')) }
     })
     Menu.setApplicationMenu(Menu.buildFromTemplate([
-      { label: 'CollectivIQ Just Develop it', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'quit' }] },
+      { label: 'Just Develop it', submenu: [{ role: 'hide' }, { role: 'quit' }] },
       { label: 'Edit', submenu: [{ role: 'undo' }, { role: 'redo' }, { type: 'separator' }, { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
       { label: 'View', submenu: [{ role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }, { role: 'togglefullscreen' }] },
       { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] },

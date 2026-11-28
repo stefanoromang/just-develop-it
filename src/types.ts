@@ -1,6 +1,7 @@
 export type Model = { id: string; providerID: string; name: string; provider: string; tools: boolean | null; context: number | null }
 export type Session = { id: string; title: string; model: string; created: number; archived?: boolean }
-export type Project = { id: string; name: string; directory: string; memory: string; memoryEnabled: boolean; sessions: Session[]; activeSessionID?: string; closed?: boolean; pinned?: boolean; opened?: number }
+export type SavedItem = { id: string; title: string; text: string }
+export type Project = { id: string; name: string; directory: string; memory: string; memoryEnabled: boolean; sessions: Session[]; activeSessionID?: string; closed?: boolean; pinned?: boolean; opened?: number; recipes?: SavedItem[]; prompts?: SavedItem[] }
 export type Mcp = {
   name: string; displayName?: string; description?: string; scope?: 'personal' | 'project'; projectID?: string
   authentication?: 'none' | 'bearer' | 'oauth'; credentialStatus?: 'saved' | 'session' | 'missing' | 'unavailable'; hasCredential?: boolean
