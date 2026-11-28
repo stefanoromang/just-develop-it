@@ -155,7 +155,7 @@ kbd { color: var(--quiet); font-size: 10px; white-space: nowrap; }
 .welcome h1 { font-size: 26px; font-weight: 500; letter-spacing: -.8px; text-wrap: balance; }
 .welcome-description { color: var(--muted); font-size: 12px; line-height: 1.8; margin-top: 12px; }
 .welcome-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 9px; margin-top: 22px; }
-.empty-chat { justify-content: safe center; padding-bottom: 20px; overflow: auto; }
+.empty-chat { justify-content: safe center; padding-bottom: 20px; overflow: auto; scrollbar-gutter: stable both-edges; }
 .main:has(.terminal-panel) .empty-chat { padding-bottom: 15px; }
 .empty-chat>.conversation-scroll { flex: none; overflow: visible; }
 .empty-chat .welcome { padding-top: 24px; padding-bottom: 26px; }

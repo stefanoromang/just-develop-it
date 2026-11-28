@@ -20,7 +20,7 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "start": "npm run build && electron .",
-    "test": "node --test tests/*.test.mjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.mjs",
     "test:desktop": "npm run build && electron tests/desktop-smoke.cjs",
     "test:native": "npm run build && electron tests/main-smoke.cjs",
     "test:history": "npm run build && electron tests/history-smoke.cjs",
