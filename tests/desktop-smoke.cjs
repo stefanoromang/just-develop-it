@@ -43,9 +43,13 @@ app.whenReady().then(async () => {
     screenshots.push(target)
   }
   window.setContentSize(1440, 960)
+  await waitFor('innerWidth >= 760')
   await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Open sidebar"]')?.click()`)
+  await waitFor(`!document.querySelector('.app').classList.contains('sidebar-hidden')`)
+  await window.webContents.executeJavaScript('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))')
+  await waitFor(`(() => { const image=document.querySelector('.developer-logo').getBoundingClientRect(); const canvas=document.querySelector('.chat-stage').getBoundingClientRect(); return Math.abs(image.x+image.width/2-canvas.x-canvas.width/2)<2 })()`)
   const logoLayout = await window.webContents.executeJavaScript(`(() => { const image=document.querySelector('.developer-logo').getBoundingClientRect(); const canvas=document.querySelector('.chat-stage').getBoundingClientRect(); return {center: image.x+image.width/2, canvas: canvas.x+canvas.width/2} })()`)
-  assert.ok(Math.abs(logoLayout.center-logoLayout.canvas)<2, 'Developer logo must be centered in the console')
+  assert.ok(Math.abs(logoLayout.center-logoLayout.canvas)<2, `Developer logo must be centered: ${JSON.stringify(logoLayout)}`)
   for (const [label, heading] of [['MCP connections', 'MCP connections'], ['Project memory', 'Project memory'], ['CollectivIQ models', 'CollectivIQ models'], ['Settings', 'Settings']]) {
     await window.webContents.executeJavaScript(`Array.from(document.querySelectorAll('.main-nav>button,.settings-link')).find(b => b.textContent.trim().startsWith(${JSON.stringify(label)}))?.click()`)
     await waitFor(`document.querySelector('h1')?.textContent === ${JSON.stringify(heading)}`)
