@@ -24,8 +24,8 @@ This is for trusted project folders, not an OS filesystem sandbox.
 
 **Saved command recipes** and **Prompt library** keep up to 100 named entries of
 each kind per project. Add, edit, delete or choose Use. Commands fill the terminal;
-prompts fill the composer. You must separately Run/Send. Both replace current input,
-so save your unfinished text before selecting a different entry. Stored locally in
+prompts fill the composer. You must separately Run/Send. Replacing nonempty input
+asks for confirmation so an unfinished draft is not silently lost. Stored locally in
 plain text beside project metadata, not in project source and not encrypted.
 Do not store passwords, keys or tokens. Commands are limited to 8 KB, prompts 16 KB.
 

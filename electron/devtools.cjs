@@ -7,7 +7,7 @@ const { constants } = require('node:fs')
 const ignored = new Set(['.git', 'node_modules', 'dist', 'release', 'build', '.next', '.cache', 'coverage', 'vendor', '.venv'])
 const privateName = name => /^\.env(?:\.|$)|^(?:\.npmrc|\.pypirc|id_rsa|id_ed25519|gateway-key\.bin|mcp-credentials\.bin|workspace\.json)$|\.(?:pem|key|p12|pfx|keystore)$/i.test(name)
 function relative(value = '') {
-  if (typeof value !== 'string' || value.length > 4096 || /[\0:]/.test(value) || path.isAbsolute(value) || value.split(/[\\/]/).some(part => part === '..' || ignored.has(part) || privateName(part))) throw new Error('Choose a regular project file. Private files and generated folders are excluded.')
+  if (typeof value !== 'string' || value.length > 4096 || /[\0:]/.test(value) || path.isAbsolute(value) || value.split(/[\\/]/).some(part => part === '..' || ignored.has(part.toLowerCase()) || privateName(part))) throw new Error('Choose a regular project file. Private files and generated folders are excluded.')
   return value
 }
 async function location(directory, value = '') {
@@ -24,7 +24,7 @@ async function location(directory, value = '') {
 async function listFiles(directory, value = '') {
   const { root, file } = await location(directory, value)
   const entries = await fs.readdir(file, { withFileTypes: true })
-  const visible = entries.filter(entry => !entry.isSymbolicLink() && !ignored.has(entry.name) && !privateName(entry.name) && (entry.isDirectory() || entry.isFile()))
+  const visible = entries.filter(entry => !entry.isSymbolicLink() && !ignored.has(entry.name.toLowerCase()) && !privateName(entry.name) && (entry.isDirectory() || entry.isFile()))
   visible.sort((a, b) => Number(b.isDirectory()) - Number(a.isDirectory()) || a.name.localeCompare(b.name))
   return { path: path.relative(root, file), entries: visible.slice(0, 500).map(entry => ({ name: entry.name, path: path.relative(root, path.join(file, entry.name)), directory: entry.isDirectory() })), truncated: visible.length > 500 }
 }

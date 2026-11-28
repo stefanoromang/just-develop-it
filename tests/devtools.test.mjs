@@ -13,7 +13,7 @@ test('project tools read and search text without exposing private paths, symlink
     await fs.writeFile(path.join(root, 'hello.txt'), 'hello developer\nHELLO again')
     await fs.writeFile(path.join(root, '.env'), 'hello secret')
     await fs.writeFile(path.join(root, 'binary'), Buffer.from([0, 1]))
-    await fs.symlink(os.homedir(), path.join(root, 'outside'))
+    await fs.symlink(os.homedir(), path.join(root, 'outside'), process.platform === 'win32' ? 'junction' : 'dir')
     assert.deepEqual((await tools.listFiles(root)).entries.map(item => item.name), ['binary', 'hello.txt'])
     assert.equal((await tools.searchFiles(root, 'hello')).results.length, 2)
     assert.equal((await tools.readFile(root, 'hello.txt')).text, 'hello developer\nHELLO again')

@@ -6,6 +6,7 @@ const assert = require('node:assert/strict')
 const { mkdtempSync } = require('node:fs')
 let root = mkdtempSync(path.join(os.tmpdir(), 'jdi-tools-ui-'))
 app.setPath('userData', root)
+if (process.platform === 'linux') app.disableHardwareAcceleration()
 app.whenReady().then(async () => {
   const window = new BrowserWindow({ width: 1440, height: 960, show: true, webPreferences: { preload: path.join(__dirname, 'fixtures/workflow-preload.cjs'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false } })
   const errors = []
