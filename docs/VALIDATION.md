@@ -33,10 +33,22 @@
   plain text, not a file editor; Git has no writes/revert. Command panel is not a
   PTY. Saved recipes/prompts are plain text; history is window-only. No new dependency.
 - Native Windows/Linux, Intel Mac and real remote OAuth are not yet established.
-  GitHub Actions dispatch is available again as of November 27; the previous main
-  dispatch was canceled so the new commit can be validated instead. Cross-built
-  downloads remain previews until the actual target checks pass. Downloads are
-  unsigned/not notarized; preview releases stay excluded from automatic updates.
+  Initial results were incomplete; see the subsequent native-run evidence below.
+- [Run 46089873397](https://github.com/stefanoromang/just-develop-it/actions/runs/46089873397)
+  on application commit `cd664fa` passed native Apple Silicon and Intel Mac builds,
+  desktop/native IPC checks, packaged engine checks and actual app launches. The
+  Ubuntu 22.04 job likewise passed unit/UI checks, packaging and sandboxed package
+  launch. Later commits at this point changed documentation/test cleanup only,
+  not shipped application code.
+- That run did not establish Windows package support: its source desktop test
+  reported success, then the test process failed to exit and the job was canceled.
+  Debian 12/13 and Ubuntu 24.04 downstream checks were skipped by the full-matrix
+  dependency. Tests now close the last native dialog and destroy the test window
+  before quitting, with watchdogs to report stalls rather than consume a full job.
+  The complete gate is being rerun; no stable/all-platform claim is made.
+- Downloads remain unsigned/not notarized; preview releases stay excluded from
+  automatic updates. Real remote OAuth/provider calls are separate from local
+  engine/fixture validation.
 
 ## 0.8.0 — familiar MCP setup, protected credentials and scopes (November 26, 2026)
 

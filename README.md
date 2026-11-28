@@ -71,11 +71,11 @@ Historical downloads retain the product name used when they were released.
 
 | Platform | Distribution | Current status |
 |---|---|---|
-| **macOS Apple Silicon** | ZIP; extract the app into `~/Applications` | 0.9.0 package launched and tested locally; publication pending |
-| **macOS Intel** | ZIP target | Native checks for 0.9.0 not complete; no 0.9.0 download yet |
+| **macOS Apple Silicon** | ZIP; extract the app into `~/Applications` | 0.9.0 native CI and local package launch passed; publication pending |
+| **macOS Intel** | ZIP target | 0.9.0 native CI and package launch passed; publication pending |
 | **Windows x64 portable** | EXE; no installer or administrator installation | Native checks for 0.9.0 not complete; 0.8.0 cross-built preview is published |
 | **Windows x64 setup** | Optional per-user installer target | No 0.9.0 installer published; portable remains the no-install choice |
-| **Debian / Ubuntu x64** | Tarball; extract and run `ciq-developer-terminal` | Native/distribution checks for 0.9.0 not complete; 0.8.0 cross-built preview is published |
+| **Debian / Ubuntu x64** | Tarball; extract and run `ciq-developer-terminal` | Ubuntu 22.04 package launch passed; Ubuntu 24.04 and Debian checks pending; 0.8.0 preview is published |
 
 The complete release gate covers both Mac architectures, Windows user packages,
 Ubuntu 24.04 launch checks and Debian 12/13 non-root container checks. A configured
