@@ -32,6 +32,50 @@ API usage is separate and follows your account's pricing and quotas.
 
 ![Just Develop it with the supplied app icon and a focused black developer workspace](docs/images/just-develop-it-workspace-0.9.0.png)
 
+## The story behind it
+
+**Why Stefano Roman Gunness built Just Develop It, in 3 steps.**
+
+### More freedom. Less friction.
+
+Stefano Roman Gunness built Just Develop It around a simple belief: developers
+should spend their energy creating, not managing the tools that are supposed to
+help them.
+
+### 1. Give developers their focus back.
+
+A good idea deserves momentum. Moving between AI platforms, rebuilding context
+and juggling separate subscriptions can interrupt it. The starting point was clear:
+bring projects, conversations and everyday developer tools into one focused
+workspace. Less setup between you and your next useful change.
+
+### 2. Let the work choose the model.
+
+No single model needs to be your answer to every task. Choose from the models
+available through your CollectivIQ account: explore an approach with one, switch
+to another for a fresh perspective, or use different models in separate
+conversations within the same project. Move to a different project with its own
+conversations, model choices and notes. Your workflow should adapt to the work—not
+the other way around.
+
+### 3. Make freedom part of the workflow.
+
+The goal is fewer separate AI subscriptions and platforms to manage, not another
+place to start over. One CollectivIQ connection brings your available models into
+a workspace where you decide what to use, what to connect and when to run it.
+Keep your projects organized, carry your ideas forward and spend more time turning
+decisions into working software.
+
+**Build with the model that fits. Switch when the work changes. Keep moving.**
+
+The app is free to use. Model availability, API usage charges and limits depend on
+your CollectivIQ account. Access is not unlimited, and individual model
+subscriptions are not included or required by this app.
+
+*In the app, choose **The story behind it** in the sidebar or command palette.*
+
+![The three-step story behind Just Develop It](docs/images/story-behind-it-0.9.0.png)
+
 ## Ten new everyday developer tools in 0.9.0
 
 | Feature | What you can do | Control and scope |

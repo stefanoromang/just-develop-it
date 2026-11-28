@@ -16,6 +16,7 @@ import { WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { draftKey, sortedProjects } from './workspace'
 import { errorMessage } from './errors'
 import { KeyOnboarding } from './KeyOnboarding'
+import { Story } from './Story'
 import { CommandPalette, DeveloperTools, TerminalOutput, type ToolTab } from './DeveloperTools'
 import type { AgentForm, Mcp, McpStatus, Message, Model, Permission, Workspace } from './types'
 
@@ -85,6 +86,7 @@ export default function App() {
   const [terminalRun, setTerminalRun] = useState<{ id: string; projectID: string; projectName: string } | null>(null)
   const [toolTab, setToolTab] = useState<ToolTab | null>(null)
   const [palette, setPalette] = useState(false), [focusMode, setFocusMode] = useState(false)
+  const [storyOpen, setStoryOpen] = useState(false)
   const [commandHistory, setCommandHistory] = useState<Record<string, string[]>>({})
   const [historyOpen, setHistoryOpen] = useState(false), [historyQuery, setHistoryQuery] = useState('')
   const [oauth, setOauth] = useState<{ integrationID: string; attemptID: string; url: string; instructions: string; mode: string; paste?: boolean; projectID: string } | null>(null)
@@ -333,6 +335,7 @@ export default function App() {
     { title: focusMode ? 'Exit focus mode' : 'Enter focus mode', hint: `${modifier} Shift F`, run: () => setFocusMode(value => !value) },
     { title: 'MCP connections', hint: 'Connect your tools', run: () => choosePage('connections') },
     { title: 'Settings', hint: `${modifier} ,`, run: () => choosePage('settings') },
+    { title: 'The story behind it', hint: 'Why Stefano Roman Gunness built Just Develop It', run: () => setStoryOpen(true) },
   ]
   return <div className={`app ${!sidebar || focusMode ? 'sidebar-hidden' : ''} ${focusMode ? 'focus-mode' : ''} ${isDesktop && modifier === '⌘' ? 'native-mac' : ''}`}>
     <aside className="sidebar" aria-label="Workspace navigation">
@@ -360,6 +363,7 @@ export default function App() {
       <div className="sidebar-bottom">
         <div className={`gateway-card ${hasProvider ? 'connected' : ''}`}><div className="gateway-card-top"><span className={`status-dot ${canChat ? 'good' : ''}`} /><span>{state.connected ? 'CollectivIQ connected' : 'Connect CollectivIQ'}</span><Key size={15} /></div><p>{hasProvider ? `${state.models.length} models · ${state.credentialStatus === 'saved' ? 'key saved securely' : 'session-only key'}` : 'One API key. Your account’s models.'}</p><button onClick={() => hasProvider ? choosePage('models') : setOnboarding(true)}>{hasProvider ? 'Manage connection' : 'Add CollectivIQ API key'}<ArrowRight size={15} /></button></div>
         <button className={`settings-link ${page === 'settings' ? 'active' : ''}`} onClick={() => choosePage('settings')}><GearSix size={19} /><span>Settings</span><kbd>{modifier} ,</kbd></button>
+        <button className="story-link" onClick={() => setStoryOpen(true)}>The story behind it<ArrowRight size={14} aria-hidden="true" /></button>
         <div className="sidebar-signoff"><Mark /><span>FREE TO USE</span><span>{state.updates.currentVersion}</span></div>
       </div>
     </aside>
@@ -426,6 +430,7 @@ export default function App() {
       <footer className="statusbar"><span><span className={`status-dot ${canChat ? 'good' : ''}`} />{model ? `CollectivIQ · ${model.name}` : hasProvider ? 'Choose a CollectivIQ model to continue' : 'Connect your CollectivIQ Developer API key'}</span><div>{project && <span><Folder size={12} />{project.name}</span>}<span><ShieldCheck size={12} />Local workspace</span><span className="status-ciq">CIQ</span></div></footer>
     </main>
     {palette && <CommandPalette actions={paletteActions} close={() => setPalette(false)} />}
+    {storyOpen && <Modal title="The story behind it" wide close={() => setStoryOpen(false)}><Story /><div className="button-row story-actions"><button className="button primary" onClick={() => { setStoryOpen(false); choosePage('chat'); promptRef.current?.focus() }}>Back to building<ArrowRight size={15} aria-hidden="true" /></button></div></Modal>}
     {toolTab && project && <DeveloperTools key={project.id} project={project} initialTab={toolTab} close={() => setToolTab(null)} update={setState} useCommand={useCommand} usePrompt={text => { if (prompt.trim() && prompt !== text && !window.confirm('Replace the unsent draft with this saved prompt?')) return; setToolTab(null); promptStarter(text) }} />}
     {historyOpen && <Modal title="Command history" close={() => setHistoryOpen(false)}><p className="modal-description">{project?.name} · Last 100 unique commands, kept only in this window. Commands may contain sensitive text. Selecting one never runs it.</p><input className="palette-search" autoFocus aria-label="Search command history" placeholder="Find a command…" value={historyQuery} onChange={event => setHistoryQuery(event.target.value)} /><div className="devtool-list">{(commandHistory[project?.id || ''] || []).filter(command => command.toLowerCase().includes(historyQuery.toLowerCase())).map(command => <button key={command} onClick={() => useCommand(command)}><code>{command}</code><ArrowRight size={15} /></button>)}</div><div className="button-row"><button className="button" onClick={() => { if (project) setCommandHistory(previous => ({ ...previous, [project.id]: [] })) }}>Clear history</button></div></Modal>}
     {onboarding && <KeyOnboarding state={state} close={() => setOnboarding(false)} connect={async payload => { await callState('key.connect', payload); setOnboarding(false); setNotice('CollectivIQ connected. Choose a model below.'); setPage('models') }} />}

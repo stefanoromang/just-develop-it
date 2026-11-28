@@ -2,6 +2,12 @@
 
 ## 0.9.0 — Just Develop it, supplied icon and ten everyday tools (November 27, 2026)
 
+- Founder story: matching three-step copy in the README and accessible in-app
+  panel, with explicit CollectivIQ availability/billing limits. Sidebar and
+  keyboard-palette entry, Escape/close/return actions and 1440/768/390px layouts
+  pass desktop checks; no renderer errors. Story parity test brings the local suite
+  to **81 passing tests**. The personal “Hello Stefano” greeting stays local.
+
 - App/package/title/menu/artifacts use Just Develop it, keeping the original app ID,
   data folder and Linux executable. Repository renamed to `stefanoromang/just-develop-it`;
   old URLs redirect. Updater accepts the new artifact prefix and prior names.
