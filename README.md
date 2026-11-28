@@ -1,12 +1,18 @@
 # Just Develop it
 
-**Free to use. Built for your workflow.**
+**Your code. Your tools. Your next good idea.**
 
-**Big idea? Small fix? Just develop it.**
+Just Develop it is a free-to-use desktop developer workspace that brings
+CollectivIQ-powered coding conversations, local project tools, a command panel,
+Git inspection and MCP connections into one focused black interface.
 
-Bring your CollectivIQ API key, pick a project, and turn “what if?” into working
-code. A clean black console keeps your conversations, project notes and MCP tools
-together—without the clutter. Your code. Your context. Your next good idea.
+Bring your CollectivIQ Developer/Gateway API key, open a project folder, choose
+one of the models available to your account, and work in **Build** or **Plan**
+mode. Inspect files, find text, review changes, reuse commands and keep project
+context close—without automatically running a saved command or sending a prompt.
+
+This is an AI-assisted project workspace with a non-interactive command panel,
+**not a full terminal emulator or a replacement for every feature of an IDE**.
 
 Use the app at no cost, for personal or business work. Reusing, modifying or
 redistributing the original app or its design requires permission. CollectivIQ
@@ -14,23 +20,32 @@ API usage is separate and follows your account's pricing and quotas.
 
 **Quick start:** connect CollectivIQ → open a folder → choose a model → build.
 
-**Version 0.9.0** · [Downloads](https://github.com/stefanoromang/just-develop-it/releases)
-· [Build and installation](#build)
+**Source version: 0.9.0** · [Published downloads](https://github.com/stefanoromang/just-develop-it/releases)
+· [Build status](https://github.com/stefanoromang/just-develop-it/actions/workflows/build.yml)
+· [Developer tools](docs/DEVELOPER-TOOLS.md) · [MCP guide](docs/MCP-CONNECTORS.md)
+· [Security](SECURITY.md)
+
+> **Release status:** 0.9.0 is implemented in source and locally tested on Apple
+> Silicon macOS. Its distribution checks are still in progress; there is no
+> published 0.9.0 download yet. The most recent published preview is
+> [0.8.0](https://github.com/stefanoromang/just-develop-it/releases/tag/v0.8.0).
 
 ![Just Develop it with the supplied app icon and a focused black developer workspace](docs/images/just-develop-it-workspace-0.9.0.png)
 
-## Ten more reasons to keep building
+## Ten new everyday developer tools in 0.9.0
 
-1. **Command palette** — ⌘/Ctrl Shift P, searchable actions with keyboard navigation.
-2. **File explorer** — read-only local text previews, no file edits.
-3. **Project text search** — filenames, line numbers and bounded local scanning.
-4. **Git status and diffs** — inspect working-tree/staged changes, without Git writes.
-5. **Saved command recipes** — create, edit and reuse commands per project.
-6. **Searchable command history** — last 100 unique commands per project/window.
-7. **Output search** — filter terminal lines without losing captured output.
-8. **Markdown export** — full conversations, without tools/private reasoning.
-9. **Prompt library** — reusable, editable project prompts; review before sending.
-10. **Focus mode** — ⌘/Ctrl Shift F, less chrome and a visible exit control.
+| Feature | What you can do | Control and scope |
+|---|---|---|
+| **Command palette** | Search workspace actions; use arrow keys and Enter to open them | ⌘/Ctrl Shift P; project-only actions require a selected folder |
+| **File explorer and previews** | Browse folders and read local text without leaving the workspace | Read-only; excludes symlinks, known private paths and generated folders |
+| **Project text search** | Find literal text across files, with filenames and line numbers | Case-insensitive; click to preview; bounded scanning reports partial results |
+| **Git status and diffs** | Inspect branch/status, working-tree changes, staged changes and untracked text | Read-only; no staging, commits, checkout or revert; Git must be installed |
+| **Saved command recipes** | Create, edit, delete and reuse named commands for each project | Selecting fills the command input; you separately press Run |
+| **Searchable command history** | Find, reuse or clear the last 100 unique submitted commands per project | Window-session only; not written to disk |
+| **Terminal output search** | Show only lines matching your search without losing captured output | Local filtering; does not change the running command |
+| **Markdown conversation export** | Save the complete conversation through a native Save dialog | Omits tool results, private reasoning and injected notes; refuses overwrites |
+| **Project prompt library** | Create, edit, delete and insert reusable prompts into the composer | Project-specific; you review and Send; existing drafts get replacement confirmation |
+| **Focus mode** | Hide navigation, context/status bars and starter suggestions | ⌘/Ctrl Shift F; visible Exit focus control; no change to permissions |
 
 Recipes never auto-run and prompts never auto-send. Saved items are plain text,
 not credential storage. [Guide and safety limits](docs/DEVELOPER-TOOLS.md).
@@ -50,37 +65,31 @@ example Git contents and connector statuses are controlled test data.*
 
 ## Downloads and platform status
 
-Use the [GitHub Releases page](https://github.com/stefanoromang/just-develop-it/releases).
-The release workflow requires Windows x64 setup/portable, Linux x64 portable,
-and macOS Apple Silicon **and Intel** packages. Publication is blocked until
-native checks, Ubuntu 24.04 launch checks and Debian 12/13 container checks pass.
-Check the Actions run and attached assets for actual release availability;
-workflow configuration is not proof that all target checks passed.
-Downloads are **unsigned**, and the macOS preview is **not notarized**.
+Use files actually attached to a [GitHub Release](https://github.com/stefanoromang/just-develop-it/releases).
+GitHub's automatically generated source-code ZIP is **not** a ready-to-run app.
+Historical downloads retain the product name used when they were released.
 
-| Download | Format |
-|---|---|
-| Windows x64 installer · `windows-x64-setup.exe` | Per-user setup, no installer elevation |
-| Windows x64 portable · `windows-x64-portable.exe` | Run without installing |
-| Debian / Ubuntu x64 · `linux-x64.tar.gz` | Extract and run as your user |
-| macOS Apple Silicon · `mac-arm64.zip` | Extract into `~/Applications` |
-| macOS Intel · `mac-x64.zip` | Extract into `~/Applications` |
+| Platform | Distribution | Current status |
+|---|---|---|
+| **macOS Apple Silicon** | ZIP; extract the app into `~/Applications` | 0.9.0 package launched and tested locally; publication pending |
+| **macOS Intel** | ZIP target | Native checks for 0.9.0 not complete; no 0.9.0 download yet |
+| **Windows x64 portable** | EXE; no installer or administrator installation | Native checks for 0.9.0 not complete; 0.8.0 cross-built preview is published |
+| **Windows x64 setup** | Optional per-user installer target | No 0.9.0 installer published; portable remains the no-install choice |
+| **Debian / Ubuntu x64** | Tarball; extract and run `ciq-developer-terminal` | Native/distribution checks for 0.9.0 not complete; 0.8.0 cross-built preview is published |
 
-### 0.9.0 portable preview downloads
+The complete release gate covers both Mac architectures, Windows user packages,
+Ubuntu 24.04 launch checks and Debian 12/13 non-root container checks. A configured
+workflow is not proof of a passing release: see the
+[actual Actions results](https://github.com/stefanoromang/just-develop-it/actions).
+Local macOS success does not establish Windows or Linux compatibility.
 
-| Ready to download | Validation |
-|---|---|
-| [Mac Apple Silicon](https://github.com/stefanoromang/just-develop-it/releases/download/v0.9.0/Just-Develop-it-0.9.0-mac-arm64.zip) | Built, launched and tested on macOS |
-| [Windows x64 portable — no installer](https://github.com/stefanoromang/just-develop-it/releases/download/v0.9.0/Just-Develop-it-0.9.0-windows-x64-portable.exe) | Cross-built; no-elevation manifests checked, native launch pending |
-| [Debian / Ubuntu x64 portable](https://github.com/stefanoromang/just-develop-it/releases/download/v0.9.0/Just-Develop-it-0.9.0-linux-x64.tar.gz) | Cross-built; package/ELF/engine checked, native launch pending |
+Downloads are **unsigned**, and macOS previews are **not notarized**. Do not disable
+OS security protections to install them. SHA-256 checksums establish download
+integrity, not a separate publisher signature. Prereleases require manual
+installation; the automatic updater excludes them.
 
-This release is explicitly marked **prerelease**, not stable. Native Windows/Linux/
-Intel Mac checks are not yet verified for this version; check the actual Actions run.
-The complete stable-release gate above remains unchanged. Older apps may require
-a manual install; the new updater excludes prereleases from automatic installs.
-
-See [download instructions](docs/DOWNLOADS.md) and
-[0.9.0 release notes](docs/RELEASE-0.9.0.md). Only download packages actually attached to a release.
+See [download instructions](docs/DOWNLOADS.md),
+[0.9.0 release notes](docs/RELEASE-0.9.0.md) and [validation](docs/VALIDATION.md).
 
 > **Updating from 0.1.2:** 0.1.2 has no updater. Install the latest release once manually.
 > From 0.2.0 onward, CIQ checks its GitHub releases about twice a week and can
@@ -90,10 +99,10 @@ See [download instructions](docs/DOWNLOADS.md) and
 
 - **CollectivIQ only.** Connect your CollectivIQ Developer/Gateway key before
   using a model. No third-party provider keys, keyless models or silent fallback.
-- **Black-only console:** a focused canvas with your CollectivIQ for Developers
-  logo centered above the composer. Theme switching has been removed.
+- **Black-only console:** the supplied Just Develop it artwork is centered above
+  the composer and used as the app icon. No theme switching or light-mode fallback.
 - **A quieter console:** centered composer, compact model picker, readable chat,
-  native macOS titlebar controls and official CollectivIQ logo. Inspired by Jan's
+  native macOS titlebar controls and separate CollectivIQ gateway branding. Inspired by Jan's
   published app layout, not a copy of its assets or code.
 - **Simple setup:** connect CollectivIQ → open a project → choose a model. Keys
   stay in CIQ's encrypted vault or memory and are injected only into its engine.
@@ -121,6 +130,53 @@ See [download instructions](docs/DOWNLOADS.md) and
   checksum verification and a user-triggered restart.
 - User-level installation; no administrator installer elevation.
 
+### What you can use it for
+
+- **Explore an unfamiliar project:** inspect files/search results yourself, or ask
+  your selected model to explain architecture and how to run it.
+- **Plan before editing:** choose Plan mode, describe the change, and use editable
+  project notes to keep conventions and decisions available in later prompts.
+- **Implement and review:** use Build mode, approve agent tool actions explicitly,
+  inspect Git diffs and run a saved test command when you are ready.
+- **Keep repetitive work close:** save project-specific test/build commands and
+  review prompts instead of repeatedly retyping them.
+- **Connect project tools:** add documentation, repository and custom MCP servers,
+  with authentication and local project scope under your control.
+
+Example prompts: “Explain this repository without changing files”, “Plan the
+smallest fix and ask before editing”, or “Review my changes for bugs and missing
+tests”. Prompt suggestions are starting points, not guarantees of model behavior.
+
+### MCP connections in detail
+
+Add a remote URL, configure a local executable/argument array, or review an
+imported Claude/Cursor/OpenCode JSON/JSONC server map. Remote setup supports:
+
+- **None**, **Bearer API key**, or **OAuth browser sign-in**.
+- **Personal on this computer** or **one project only** local scope.
+- Separate OS-encrypted connector credentials, or explicit session-only storage.
+- Discovery-based OAuth with supported custom client/scopes/metadata/callback settings.
+- Local catalog templates for **DeepWiki**, **Context7** and **GitHub**.
+- Connection search/filter, actual reported health, re-check, connect/disconnect,
+  edit and removal controls.
+
+Saving/importing does not authorize a new connection. Editing disconnects a
+connector until you explicitly reconnect. Catalog entries are setup templates,
+not a synchronized organization catalog. Desktop scopes do not grant team access
+or create cloud organization connectors. Arbitrary separate OAuth authorize/token
+URLs and resource overrides are unsupported. See the [MCP guide](docs/MCP-CONNECTORS.md).
+
+## First five minutes
+
+1. Download a published package for your platform, or build the current source.
+2. Open a local project folder, or import existing folders from another coding app.
+3. For AI work, connect your **CollectivIQ Developer/Gateway key** and choose a
+   model exposed by your account. Local file/search/Git tools need no model call.
+4. Open the **Command palette** to inspect files, search, view Git changes, or save
+   a command/prompt for that project.
+5. Review a prompt or command before Send/Run. Add MCP tools only when needed and
+   approve model-requested tool actions in the interface.
+
 ## What you need
 
 - A **CollectivIQ Developer/Gateway API key**. Other provider keys are not accepted.
@@ -144,6 +200,7 @@ npm run build
 npm test
 npm run test:desktop
 npm run test:workflow
+npm run test:devtools
 npm start
 ```
 
@@ -235,6 +292,57 @@ sidebar. Each conversation keeps its own unsent draft while the window stays ope
 drafts do not persist after quitting. The context bar shows the selected folder
 before you send a prompt or run a command. **⌘/Ctrl `** toggles the command panel.
 
+## Keyboard shortcuts
+
+| Action | macOS | Windows / Linux |
+|---|---|---|
+| Command palette | ⌘ Shift P | Ctrl Shift P |
+| Search projects and conversations | ⌘ K | Ctrl K |
+| Switch project | ⌘ P | Ctrl P |
+| Open project folder | ⌘ Shift O | Ctrl Shift O |
+| Toggle command panel | ⌘ + backtick | Ctrl + backtick |
+| Toggle sidebar | ⌘ + backslash | Ctrl + backslash |
+| Focus mode / exit focus | ⌘ Shift F | Ctrl Shift F |
+| Settings | ⌘ , | Ctrl , |
+| Send prompt | Enter | Enter |
+| New line in prompt | Shift Enter | Shift Enter |
+
+Searchable pickers support arrow keys and Enter. Escape closes a dialog; visible
+focus indicators and native modal focus handling are retained.
+
+## Local storage, credentials and data flow
+
+| Information | Where it lives | Important boundary |
+|---|---|---|
+| Project folders and Git repositories | Their original filesystem locations | Import links folders; it does not move source files |
+| Conversations | The app's isolated local coding-engine data | Model prompts/context still travel to the selected CollectivIQ gateway model |
+| Project notes, command recipes and prompt library | Local workspace metadata | Plain text; never use recipes/prompts as credential storage |
+| CollectivIQ gateway key | OS-protected encrypted vault, or session memory | Separate from connector credentials; no third-party model key fallback |
+| MCP Bearer/client secrets | Separate encrypted connector vault, or session memory | Renderer receives credential status, not saved secret field values |
+| Drafts and command history | Current window memory | Forgotten when the window closes; history can be cleared explicitly |
+| Exported Markdown | File you choose in the native Save dialog | May contain sensitive conversation text; review before sharing |
+
+The renderer is sandboxed and the owned local engine uses a random loopback API
+password with isolated config/data/cache paths. This does **not** sandbox local
+tools from your OS account: approved processes run with your user permissions.
+No telemetry or cloud history sync is implemented by this app.
+
+### Deliberate limits
+
+| Tool | Limit / behavior |
+|---|---|
+| Text preview | Regular text files up to 256 KB; known private paths and symlinks excluded |
+| Folder listing | Up to 500 visible entries per folder |
+| Project search | Up to 100 matches / 1,000 files and folders / about 8 MB / four seconds; partial results labeled |
+| Git inspection | Repository root required; output up to 2 MB / ten seconds; no write actions |
+| Saved entries | Up to 100 commands and 100 prompts per project; commands 8 KB, prompts 16 KB |
+| Command panel | Non-interactive; two-minute execution limit; captured output bounded in memory |
+| Command history | Last 100 unique submitted commands per project/window |
+| Markdown export | Up to 10,000 messages / 16 MB; no partial export above the limit and no overwrite |
+
+Filename filters are not a universal secret detector. Files with other names can
+still contain credentials, and model responses/exports can contain private data.
+
 ### Memory and privacy
 
 - Conversation history persists in the isolated local OpenCode database. The visible timeline loads the latest 80 messages and can page earlier messages; this is separate from model context compaction.
@@ -290,6 +398,48 @@ installation and personal backup are allowed. Component notices are kept with th
 distribution files; this statement does not change their separate permissions.
 
 See [security and privacy](SECURITY.md) and [validation](docs/VALIDATION.md).
+
+## Architecture and verification
+
+The app uses **Electron 45**, **React 19**, **TypeScript** and **Vite**, with a
+pinned **OpenCode engine 2.2.6**. The interface is bundled locally; models are
+discovered from your CollectivIQ account rather than a hard-coded catalog.
+
+| Path | Responsibility |
+|---|---|
+| `src/` | Desktop interface, composer, connection forms, project tools and dialogs |
+| `electron/main.cjs` / `electron/preload.cjs` | Native lifecycle and allowlisted renderer actions |
+| `electron/core.cjs` / `electron/engine.cjs` | Workspace persistence and isolated local engine |
+| `electron/devtools.cjs` | Bounded read-only file/search/Git tools and export projection |
+| `electron/mcp*.cjs` | Connector validation and separate protected credentials |
+| `tests/` | Unit, real local-engine, fixture, desktop and native IPC/UI checks |
+| `scripts/` | Package inspection, checksum generation and user-level installation |
+
+Local verification for 0.9.0 includes **80 passing tests**, TypeScript/Vite build,
+desktop/responsive checks, all ten developer-tool workflows, saved-history reopening,
+and packaged Apple Silicon native IPC/launch checks. Local fixtures use no paid
+model call. Run `npm test`, `npm run test:desktop`, `npm run test:native`,
+`npm run test:history`, `npm run test:workflow` and `npm run test:devtools` to repeat
+the source checks. Platform CI results and known limits are documented separately
+in [validation](docs/VALIDATION.md); do not infer all-platform success from this list.
+
+## Help and reporting problems
+
+- Start with **Settings → Engine health & recovery → Check engine**.
+- Restarting the engine stops active work but preserves saved conversation history.
+- A missing CollectivIQ model needs a catalog refresh or account access check—not
+  a different provider key pasted into the app.
+- Connector authentication, callbacks and scope troubleshooting are covered in the
+  [MCP guide](docs/MCP-CONNECTORS.md).
+- Include app version, OS/architecture, redacted diagnostics and reproduction
+  steps in a [GitHub issue](https://github.com/stefanoromang/just-develop-it/issues).
+  Never attach keys, OAuth codes, private project files or unredacted exports.
+
+**Usage terms:** free to run for personal or business use does not mean unrestricted
+source reuse. Modification, rebranding and redistribution of the original app or
+design require permission. See [LICENSE](LICENSE), [third-party notices](THIRD-PARTY-NOTICES.md)
+and [security reporting](SECURITY.md). CollectivIQ model usage and third-party
+connector services may be billed separately.
 
 ## Upgrading from CIQ Developer Terminal
 

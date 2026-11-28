@@ -44,7 +44,8 @@ before disclosing exploit details. Do not use a public issue to share secrets.
   filesystem sandbox and cannot contain a malicious tool running as your OS user.
 - Import discovery reads local folder metadata and read-only SQLite snapshots.
   It does not copy external app credentials or transcripts into CIQ projects.
-  Imported project configuration is discovered when the engine opens that folder.
+  Project `opencode.json(c)` settings are not automatically applied; intended MCP
+  configuration must be reviewed/imported explicitly through the connection UI.
 - Update archives are verified with release SHA-256 checksums, including a
   second file verification before installing. Checksums establish file integrity,
   not a separate developer signature. macOS/Linux installers keep the previous

@@ -19,6 +19,16 @@
 - Native IPC tests exercise actual project text/search, private path rejection,
   saved recipe persistence/removal and paged Markdown export projection; existing
   file refuses overwrite. Existing desktop/workflow/native checks pass locally.
+- The 0.9.0 Apple Silicon package and its installed user-app copy both launched
+  with renderer sandbox enabled, CollectivIQ-key-required model access and engine
+  2.2.6. Packaged native IPC and all ten UI feature checks passed against shipped
+  app files. Previous app retained in `~/Applications/.ciq-backups/`; data location
+  is unchanged. Sample launch/verify/shutdown took about 2.0–2.3 seconds, not a benchmark.
+- Native CI exposed classic-scrollbar centering and engine-test startup contention
+  not visible with local overlay scrollbars. Stable symmetric scrollbar gutters
+  preserve centering; real-engine test files now run serially without weakening
+  permissions, credential checks or assertions. Target CI results remain separate
+  from successful local validation.
 - Search is deliberately bounded and partial results are labeled. Preview is
   plain text, not a file editor; Git has no writes/revert. Command panel is not a
   PTY. Saved recipes/prompts are plain text; history is window-only. No new dependency.
