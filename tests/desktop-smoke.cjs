@@ -11,6 +11,7 @@ let window
 // Xvfb has no physical GPU. Keep the sandbox enabled with software rendering.
 if (process.platform === 'linux') app.disableHardwareAcceleration()
 app.whenReady().then(async () => {
+  const watchdog = setTimeout(() => { console.error('Desktop smoke test exceeded 60 seconds.'); app.exit(1) }, 60_000)
   await fs.mkdir(path.join(__dirname, '..', 'test-results'), { recursive: true })
   window = new BrowserWindow({ show: true, width: 1440, height: 960, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } })
   const errors = []
@@ -96,5 +97,8 @@ app.whenReady().then(async () => {
     assert.equal(await window.webContents.executeJavaScript('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth'), true)
   }
   console.log(JSON.stringify({ success: true, screenshots, modal, consoleErrors: errors }, null, 2))
+  await window.webContents.executeJavaScript(`document.querySelector('button[aria-label="Close dialog"]')?.click()`)
+  window.destroy()
+  clearTimeout(watchdog)
   app.quit()
 }).catch(error => { console.error(error); process.exitCode = 1; app.exit(1) })
